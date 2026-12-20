@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ClipboardCheck } from 'lucide-react'
+import useAuth from '../../hooks/useAuth'
+import { getDashboardPath } from '../../utils/auth'
 
 function Navbar() {
+  const { user, logout, isLoading } = useAuth()
+
   return (
     <nav className="navbar public-navbar">
       <div className="container">
@@ -12,12 +16,28 @@ function Navbar() {
           <span className="brand-name">OrderProof</span>
         </Link>
         <div className="d-flex align-items-center gap-2">
-          <Link className="btn btn-link text-decoration-none" to="/login">
-            Login
-          </Link>
-          <Link className="btn btn-primary" to="/register">
-            Get started
-          </Link>
+          {!isLoading && user ? (
+            <>
+              <Link
+                className="btn btn-link text-decoration-none"
+                to={getDashboardPath(user.role)}
+              >
+                My workspace
+              </Link>
+              <button className="btn btn-outline-secondary" onClick={logout} type="button">
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="btn btn-link text-decoration-none" to="/login">
+                Login
+              </Link>
+              <Link className="btn btn-primary" to="/register">
+                Get started
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </nav>

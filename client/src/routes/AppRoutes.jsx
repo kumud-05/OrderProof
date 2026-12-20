@@ -29,7 +29,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    element: <ProtectedRoute />,
+    element: <ProtectedRoute allowedRoles={['Admin']} />,
     children: [
       {
         path: '/admin',
@@ -41,6 +41,11 @@ export const router = createBrowserRouter([
           { path: 'audit-logs', element: <AdminAuditLogsPage /> },
         ],
       },
+    ],
+  },
+  {
+    element: <ProtectedRoute allowedRoles={['Staff']} />,
+    children: [
       {
         path: '/staff',
         element: <StaffLayout />,
@@ -50,6 +55,11 @@ export const router = createBrowserRouter([
           { path: 'orders/create', element: <StaffCreateOrderPage /> },
         ],
       },
+    ],
+  },
+  {
+    element: <ProtectedRoute allowedRoles={['Customer']} />,
+    children: [
       {
         path: '/customer',
         element: <CustomerLayout />,

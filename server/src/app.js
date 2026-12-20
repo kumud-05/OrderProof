@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import mongoose from "mongoose";
+import authRoutes from "./routes/authRoutes.js";
+import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
 
@@ -18,6 +20,8 @@ app.use(
 app.use(express.json());
 app.use(morgan("dev"));
 
+app.use("/api/auth", authRoutes);
+
 app.get("/", (req, res) => {
   res.send("OrderProof API is running");
 });
@@ -32,5 +36,7 @@ app.get("/api/health", (req, res) => {
         : "disconnected",
   });
 });
+
+app.use(errorHandler);
 
 export default app;

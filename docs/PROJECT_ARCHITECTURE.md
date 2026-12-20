@@ -51,10 +51,25 @@ It helps businesses maintain order specifications, quotations, revisions, custom
 
 ## 7. Core Engineering Features
 
-- JWT-based authentication.
+- JWT-based authentication with role-based API authorization.
 - Role-based authorization.
 - Version-controlled order specifications.
 - Customer approval workflow.
 - Historical revision preservation.
 - Audit trail for important activities.
 - Input validation and secure API handling.
+
+## 8. Authentication
+
+The API exposes these authentication endpoints:
+
+- `POST /api/auth/register` creates a Customer account. Public registration never accepts or assigns a privileged role.
+- `POST /api/auth/login` verifies email and password and returns a short-lived bearer token.
+- `GET /api/auth/me` returns the current account and requires a valid bearer token.
+- `POST /api/auth/staff` creates a Staff account and is restricted to Admin users.
+
+The first Admin is provisioned by running `node src/scripts/createInitialAdmin.js` from the `server` directory with the one-time `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_PASSWORD` values configured in the environment. The script refuses to create another Admin after one exists.
+
+The backend requires `MONGO_URI` and a `JWT_SECRET` of at least 32 characters. `JWT_EXPIRES_IN` optionally controls token lifetime and defaults to `1h`. The frontend API base URL is controlled by `VITE_API_URL`. Example variable names are provided in the client and server `.env.example` files; do not commit real credentials.
+
+The frontend keeps its bearer token in session storage, verifies it with `/api/auth/me` when the app loads, and removes it on logout. Tokens are stateless and cannot be revoked by client logout; a copied token remains valid until its expiry.
