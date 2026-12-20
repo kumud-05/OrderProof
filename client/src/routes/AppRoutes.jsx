@@ -1,0 +1,65 @@
+import { createBrowserRouter } from 'react-router-dom'
+import ProtectedRoute from '../components/common/ProtectedRoute'
+import AdminLayout from '../layouts/AdminLayout'
+import CustomerLayout from '../layouts/CustomerLayout'
+import PublicLayout from '../layouts/PublicLayout'
+import StaffLayout from '../layouts/StaffLayout'
+import HomePage from '../pages/HomePage'
+import LoginPage from '../pages/auth/LoginPage'
+import RegisterPage from '../pages/auth/RegisterPage'
+import AdminAuditLogsPage from '../pages/admin/AuditLogsPage'
+import AdminDashboardPage from '../pages/admin/DashboardPage'
+import AdminOrdersPage from '../pages/admin/OrdersPage'
+import AdminUsersPage from '../pages/admin/UsersPage'
+import CustomerApprovalsPage from '../pages/customer/ApprovalsPage'
+import CustomerDashboardPage from '../pages/customer/DashboardPage'
+import CustomerOrdersPage from '../pages/customer/OrdersPage'
+import NotFoundPage from '../pages/errors/NotFoundPage'
+import StaffCreateOrderPage from '../pages/staff/CreateOrderPage'
+import StaffDashboardPage from '../pages/staff/DashboardPage'
+import StaffOrdersPage from '../pages/staff/OrdersPage'
+
+export const router = createBrowserRouter([
+  {
+    element: <PublicLayout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+    ],
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        path: '/admin',
+        element: <AdminLayout />,
+        children: [
+          { path: 'dashboard', element: <AdminDashboardPage /> },
+          { path: 'users', element: <AdminUsersPage /> },
+          { path: 'orders', element: <AdminOrdersPage /> },
+          { path: 'audit-logs', element: <AdminAuditLogsPage /> },
+        ],
+      },
+      {
+        path: '/staff',
+        element: <StaffLayout />,
+        children: [
+          { path: 'dashboard', element: <StaffDashboardPage /> },
+          { path: 'orders', element: <StaffOrdersPage /> },
+          { path: 'orders/create', element: <StaffCreateOrderPage /> },
+        ],
+      },
+      {
+        path: '/customer',
+        element: <CustomerLayout />,
+        children: [
+          { path: 'dashboard', element: <CustomerDashboardPage /> },
+          { path: 'orders', element: <CustomerOrdersPage /> },
+          { path: 'approvals', element: <CustomerApprovalsPage /> },
+        ],
+      },
+    ],
+  },
+  { path: '*', element: <NotFoundPage /> },
+])
