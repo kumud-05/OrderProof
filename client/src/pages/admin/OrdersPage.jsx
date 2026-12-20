@@ -1,10 +1,12 @@
-import ModulePage from '../../components/common/ModulePage'
+import OrderList from '../orders/OrderList'
 
 function OrdersPage() {
   return (
-    <ModulePage
-      title="Orders"
-      description="Review and oversee orders managed by your business."
+    <OrderList
+      role="Admin"
+      basePath="/admin/orders"
+      allowArchived
+      allowCreate
     />
   )
 }

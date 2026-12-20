@@ -1,0 +1,222 @@
+import mongoose from "mongoose";
+import { listOrderSchema } from "../validators/orderSchemas.js";
+
+const publicUser = (user) => {
+  if (!user) return null;
+  return {
+    id: user.id ?? user._id?.toString(),
+    name: user.name,
+    email: user.email,
+  };
+};
+
+export const createOrderController = ({ Order, User }) => {
+  const applyScope = (query, actor) => {
+    if (actor.role === "Customer") query.customer = actor.id ?? actor._id;
+    if (actor.role === "Staff") query.createdBy = actor.id ?? actor._id;
+    return query;
+  };
+
+  const findAccessibleOrder = async (id, actor) => {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const query = applyScope({ _id: id }, actor);
+    return Order.findOne(query).populate("customer", "name email");
+  };
+
+  const list = async (req, res, next) => {
+    const parsed = listOrderSchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination or filter parameters.",
+        errors: parsed.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const { page, limit, search, status, archived } = parsed.data;
+    const query = applyScope({}, req.user);
+    query.isArchived = archived === "true";
+    if (archived === "true" && req.user.role !== "Admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only Admin users can view archived orders.",
+      });
+    }
+    if (status) query.status = status;
+    if (search) {
+      query.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { description: { $regex: search, $options: "i" } },
+        { orderNumber: { $regex: search, $options: "i" } },
+      ];
+    }
+
+    try {
+      const [orders, total] = await Promise.all([
+        Order.find(query)
+          .populate("customer", "name email")
+          .populate("createdBy", "name email")
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit),
+        Order.countDocuments(query),
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        orders,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const customers = async (_req, res, next) => {
+    try {
+      const users = await User.find({ role: "Customer" })
+        .select("name email")
+        .sort({ name: 1 });
+      return res.status(200).json({ success: true, customers: users });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const create = async (req, res, next) => {
+    const customerId = req.validatedBody.customerId;
+    try {
+      const customer = await User.findOne({ _id: customerId, role: "Customer" });
+      if (!customer) {
+        return res.status(404).json({
+          success: false,
+          message: "The selected customer could not be found.",
+        });
+      }
+
+      const order = await Order.create({
+        ...req.validatedBody,
+        customer: customerId,
+        createdBy: req.user.id ?? req.user._id,
+        deadline: new Date(req.validatedBody.deadline),
+      });
+      const populated = await Order.findById(order._id)
+        .populate("customer", "name email")
+        .populate("createdBy", "name email");
+
+      return res.status(201).json({
+        success: true,
+        order: populated,
+      });
+    } catch (error) {
+      if (error?.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: "An order with this number already exists.",
+        });
+      }
+      return next(error);
+    }
+  };
+
+  const detail = async (req, res, next) => {
+    try {
+      const order = await findAccessibleOrder(req.params.orderId, req.user);
+      if (!order) {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found.",
+        });
+      }
+      return res.status(200).json({ success: true, order });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const update = async (req, res, next) => {
+    try {
+      const order = await findAccessibleOrder(req.params.orderId, req.user);
+      if (!order) {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found.",
+        });
+      }
+      if (req.validatedBody.customerId) {
+        const customer = await User.findOne({
+          _id: req.validatedBody.customerId,
+          role: "Customer",
+        });
+        if (!customer) {
+          return res.status(404).json({
+            success: false,
+            message: "The selected customer could not be found.",
+          });
+        }
+      }
+
+      const updates = { ...req.validatedBody };
+      if (updates.customerId) {
+        updates.customer = updates.customerId;
+        delete updates.customerId;
+      }
+      if (updates.deadline) updates.deadline = new Date(updates.deadline);
+
+      Object.assign(order, updates);
+      await order.save();
+      await order.populate([
+        { path: "customer", select: "name email" },
+        { path: "createdBy", select: "name email" },
+      ]);
+      return res.status(200).json({ success: true, order });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const updateStatus = async (req, res, next) => {
+    try {
+      const order = await findAccessibleOrder(req.params.orderId, req.user);
+      if (!order) {
+        return res.status(404).json({
+          success: false,
+          message: "Order not found.",
+        });
+      }
+      order.status = req.validatedBody.status;
+      await order.save();
+      return res.status(200).json({ success: true, order });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const archive = async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.orderId)) {
+        return res.status(404).json({ success: false, message: "Order not found." });
+      }
+      const order = await Order.findById(req.params.orderId);
+      if (!order) {
+        return res.status(404).json({ success: false, message: "Order not found." });
+      }
+      order.isArchived = req.validatedBody.isArchived;
+      order.archivedAt = req.validatedBody.isArchived ? new Date() : null;
+      await order.save();
+      return res.status(200).json({ success: true, order });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  return { list, customers, create, detail, update, updateStatus, archive };
+};

@@ -1,12 +1,7 @@
-import ModulePage from '../../components/common/ModulePage'
+import OrderList from '../orders/OrderList'
 
 function OrdersPage() {
-  return (
-    <ModulePage
-      title="Orders"
-      description="View and manage the orders assigned to your workflow."
-    />
-  )
+  return <OrderList role="Staff" basePath="/staff/orders" allowCreate />
 }
 
 export default OrdersPage

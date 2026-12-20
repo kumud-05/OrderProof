@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import api from '../../services/api'
+import PageHeader from '../../components/common/PageHeader'
+import StatusBadge from '../../components/common/StatusBadge'
+import LoadingSpinner from '../../components/ui/LoadingSpinner'
+
+function OrderDetail({ basePath, canManage = false, canArchive = false }) {
+  const { orderId } = useParams()
+  const [order, setOrder] = useState(null)
+  const [status, setStatus] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    api
+      .get(`/orders/${orderId}`)
+      .then(({ data }) => {
+        if (!active) return
+        setOrder(data.order)
+        setStatus(data.order.status)
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.response?.data?.message || 'Could not load this order.')
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [orderId])
+
+  const saveStatus = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const { data } = await api.patch(`/orders/${orderId}/status`, { status })
+      setOrder(data.order)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not update status.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleArchive = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const { data } = await api.patch(`/orders/${orderId}/archive`, {
+        isArchived: !order.isArchived,
+      })
+      setOrder(data.order)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not change archive state.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) return <section className="content-card"><LoadingSpinner label="Loading order" /></section>
+  if (!order) return <div className="alert alert-danger" role="alert">{error || 'Order not found.'}</div>
+
+  return (
+    <>
+      <div className="d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <PageHeader
+          title={order.orderNumber}
+          description={order.title}
+        />
+        {canManage && (
+          <Link className="btn btn-primary" to={`${basePath}/${orderId}/edit`}>
+            Edit order
+          </Link>
+        )}
+      </div>
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <section className="content-card">
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-4">
+          <StatusBadge status={order.status} />
+          {order.isArchived && <span className="badge text-bg-dark">Archived</span>}
+        </div>
+        <dl className="row mb-0">
+          <dt className="col-md-3">Customer</dt>
+          <dd className="col-md-9">{order.customer?.name || '—'}{order.customer?.email ? ` · ${order.customer.email}` : ''}</dd>
+          <dt className="col-md-3">Quantity</dt>
+          <dd className="col-md-9">{order.quantity}</dd>
+          <dt className="col-md-3">Quotation</dt>
+          <dd className="col-md-9">{order.quotation}</dd>
+          <dt className="col-md-3">Deadline</dt>
+          <dd className="col-md-9">{order.deadline ? new Date(order.deadline).toLocaleDateString() : '—'}</dd>
+          <dt className="col-md-3">Description</dt>
+          <dd className="col-md-9">{order.description || '—'}</dd>
+          <dt className="col-md-3">Specifications</dt>
+          <dd className="col-md-9">
+            <pre className="mb-0 bg-light border rounded p-3">
+              {JSON.stringify(order.specifications ?? {}, null, 2)}
+            </pre>
+          </dd>
+        </dl>
+        {canManage && (
+          <div className="d-flex flex-wrap align-items-end gap-2 border-top pt-4 mt-4">
+            <div>
+              <label className="form-label" htmlFor="detail-status">Status</label>
+              <select
+                className="form-select"
+                id="detail-status"
+                onChange={(event) => setStatus(event.target.value)}
+                value={status}
+              >
+                {['Draft', 'Open', 'In Progress', 'Completed', 'Cancelled'].map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <button className="btn btn-outline-primary" disabled={saving} onClick={saveStatus} type="button">
+              Update status
+            </button>
+            {canArchive && (
+              <button className="btn btn-outline-danger ms-md-auto" disabled={saving} onClick={toggleArchive} type="button">
+                {order.isArchived ? 'Restore order' : 'Archive order'}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
+
+export default OrderDetail

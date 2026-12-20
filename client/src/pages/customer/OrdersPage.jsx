@@ -1,12 +1,7 @@
-import ModulePage from '../../components/common/ModulePage'
+import OrderList from '../orders/OrderList'
 
 function OrdersPage() {
-  return (
-    <ModulePage
-      title="My orders"
-      description="Follow your orders and review their current information."
-    />
-  )
+  return <OrderList role="Customer" basePath="/customer/orders" />
 }
 
 export default OrdersPage

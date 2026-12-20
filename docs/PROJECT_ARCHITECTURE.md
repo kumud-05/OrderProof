@@ -73,3 +73,17 @@ The first Admin is provisioned by running `node src/scripts/createInitialAdmin.j
 The backend requires `MONGO_URI` and a `JWT_SECRET` of at least 32 characters. `JWT_EXPIRES_IN` optionally controls token lifetime and defaults to `1h`. The frontend API base URL is controlled by `VITE_API_URL`. Example variable names are provided in the client and server `.env.example` files; do not commit real credentials.
 
 The frontend keeps its bearer token in session storage, verifies it with `/api/auth/me` when the app loads, and removes it on logout. Tokens are stateless and cannot be revoked by client logout; a copied token remains valid until its expiry.
+
+## 9. Order management
+
+- `POST /api/orders` creates an order for Admin and Staff.
+- `GET /api/orders` lists paginated orders with search, status and archive filters.
+- `GET /api/orders/customers` returns Customer accounts for Admin and Staff order forms.
+- `GET /api/orders/:orderId` returns an accessible order.
+- `PATCH /api/orders/:orderId` updates order business fields.
+- `PATCH /api/orders/:orderId/status` changes an order status.
+- `PATCH /api/orders/:orderId/archive` archives or restores an order and is Admin-only.
+
+Customer records are order-owned, Staff are restricted to orders they created, and Admin can oversee all orders. Customers cannot create or edit orders or change status. Customer, Staff and Admin selections are always checked on the server.
+
+Every order has a unique `orderNumber`, references to `customer` and `createdBy`, timestamps, and `Draft`, `Open`, `In Progress`, `Completed` or `Cancelled` status. `isArchived` is false by default and `archivedAt` is set only during archive. Archived orders are excluded from normal lists and remain available only to Admin.

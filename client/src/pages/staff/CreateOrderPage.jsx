@@ -1,12 +1,7 @@
-import ModulePage from '../../components/common/ModulePage'
+import OrderForm from '../orders/OrderForm'
 
 function CreateOrderPage() {
-  return (
-    <ModulePage
-      title="Create an order"
-      description="Prepare a new customer order for your business."
-    />
-  )
+  return <OrderForm basePath="/staff/orders" />
 }
 
 export default CreateOrderPage

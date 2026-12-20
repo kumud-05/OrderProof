@@ -18,6 +18,8 @@ import NotFoundPage from '../pages/errors/NotFoundPage'
 import StaffCreateOrderPage from '../pages/staff/CreateOrderPage'
 import StaffDashboardPage from '../pages/staff/DashboardPage'
 import StaffOrdersPage from '../pages/staff/OrdersPage'
+import OrderDetail from '../pages/orders/OrderDetail'
+import OrderForm from '../pages/orders/OrderForm'
 
 export const router = createBrowserRouter([
   {
@@ -38,6 +40,9 @@ export const router = createBrowserRouter([
           { path: 'dashboard', element: <AdminDashboardPage /> },
           { path: 'users', element: <AdminUsersPage /> },
           { path: 'orders', element: <AdminOrdersPage /> },
+          { path: 'orders/:orderId', element: <OrderDetail basePath="/admin/orders" canManage canArchive /> },
+          { path: 'orders/:orderId/edit', element: <OrderForm basePath="/admin/orders" editing /> },
+          { path: 'orders/create', element: <OrderForm basePath="/admin/orders" /> },
           { path: 'audit-logs', element: <AdminAuditLogsPage /> },
         ],
       },
@@ -53,6 +58,8 @@ export const router = createBrowserRouter([
           { path: 'dashboard', element: <StaffDashboardPage /> },
           { path: 'orders', element: <StaffOrdersPage /> },
           { path: 'orders/create', element: <StaffCreateOrderPage /> },
+          { path: 'orders/:orderId', element: <OrderDetail basePath="/staff/orders" canManage /> },
+          { path: 'orders/:orderId/edit', element: <OrderForm basePath="/staff/orders" editing /> },
         ],
       },
     ],
@@ -66,6 +73,7 @@ export const router = createBrowserRouter([
         children: [
           { path: 'dashboard', element: <CustomerDashboardPage /> },
           { path: 'orders', element: <CustomerOrdersPage /> },
+          { path: 'orders/:orderId', element: <OrderDetail basePath="/customer/orders" /> },
           { path: 'approvals', element: <CustomerApprovalsPage /> },
         ],
       },
