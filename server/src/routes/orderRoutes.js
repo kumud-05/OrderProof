@@ -10,6 +10,7 @@ import {
   statusOrderSchema,
   updateOrderSchema,
 } from "../validators/orderSchemas.js";
+import { createRevisionRouter } from "./revisionRoutes.js";
 
 export const createOrderRouter = (options = {}) => {
   const controller = createOrderController({
@@ -21,6 +22,15 @@ export const createOrderRouter = (options = {}) => {
   const router = Router();
 
   router.use(authenticateMiddleware);
+  router.use(
+    "/:orderId/revisions",
+    createRevisionRouter({
+      Order: options.Order,
+      Revision: options.Revision,
+      authenticate: options.revisionAuthenticate ?? authenticateMiddleware,
+      startSession: options.startSession,
+    })
+  );
   router.get("/customers", authorizeRoles("Admin", "Staff"), controller.customers);
   router.get("/", controller.list);
   router.post(

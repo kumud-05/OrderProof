@@ -37,6 +37,12 @@ const orderSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    revisionVersionCounter: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
     quantity: {
       type: Number,
       required: true,

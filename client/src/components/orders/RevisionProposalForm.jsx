@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import api from '../../services/api'
+
+function RevisionProposalForm({ orderId, currentSpecifications, onCreated }) {
+  const [specificationsText, setSpecificationsText] = useState(
+    JSON.stringify(currentSpecifications ?? {}, null, 2),
+  )
+  const [changeSummary, setChangeSummary] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setError('')
+
+    let newSpecifications
+    try {
+      newSpecifications = JSON.parse(specificationsText)
+      if (
+        newSpecifications === null ||
+        Array.isArray(newSpecifications) ||
+        typeof newSpecifications !== 'object'
+      ) {
+        throw new Error('Specifications must be a JSON object.')
+      }
+    } catch (parseError) {
+      setError(parseError.message || 'Specifications must be valid JSON.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await api.post(`/orders/${orderId}/revisions`, {
+        newSpecifications,
+        changeSummary,
+      })
+      setChangeSummary('')
+      onCreated()
+    } catch (requestError) {
+      const data = requestError.response?.data
+      setError(
+        data?.errors?.map((item) => `${item.field}: ${item.message}`).join(' ') ??
+          data?.message ??
+          'Could not submit revision proposal.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <section className="content-card mt-4">
+      <h2 className="h5 mb-1">Propose specification changes</h2>
+      <p className="small text-secondary mb-3">
+        This creates a versioned proposal only. The order’s current specifications stay unchanged.
+      </p>
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <form onSubmit={submit}>
+        <div className="mb-3">
+          <label className="form-label" htmlFor="revision-specifications">
+            Proposed specifications (JSON)
+          </label>
+          <textarea
+            className="form-control font-monospace"
+            id="revision-specifications"
+            onChange={(event) => setSpecificationsText(event.target.value)}
+            required
+            rows={7}
+            value={specificationsText}
+          />
+        </div>
+        <div className="mb-3">
+          <label className="form-label" htmlFor="revision-summary">Change summary</label>
+          <textarea
+            className="form-control"
+            id="revision-summary"
+            maxLength={1000}
+            minLength={3}
+            onChange={(event) => setChangeSummary(event.target.value)}
+            required
+            rows={2}
+            value={changeSummary}
+          />
+        </div>
+        <button className="btn btn-primary" disabled={submitting} type="submit">
+          {submitting ? 'Submitting…' : 'Submit proposal'}
+        </button>
+      </form>
+    </section>
+  )
+}
+
+export default RevisionProposalForm

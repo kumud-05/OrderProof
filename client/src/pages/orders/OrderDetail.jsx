@@ -4,6 +4,8 @@ import api from '../../services/api'
 import PageHeader from '../../components/common/PageHeader'
 import StatusBadge from '../../components/common/StatusBadge'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
+import RevisionHistory from '../../components/orders/RevisionHistory'
+import RevisionProposalForm from '../../components/orders/RevisionProposalForm'
 
 function OrderDetail({ basePath, canManage = false, canArchive = false }) {
   const { orderId } = useParams()
@@ -12,6 +14,7 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [revisionRefresh, setRevisionRefresh] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -127,6 +130,15 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
           </div>
         )}
       </section>
+      {canManage && (
+        <RevisionProposalForm
+          currentSpecifications={order.specifications}
+          key={`${orderId}-${revisionRefresh}`}
+          onCreated={() => setRevisionRefresh((current) => current + 1)}
+          orderId={orderId}
+        />
+      )}
+      <RevisionHistory key={`${orderId}-${revisionRefresh}`} orderId={orderId} />
     </>
   )
 }

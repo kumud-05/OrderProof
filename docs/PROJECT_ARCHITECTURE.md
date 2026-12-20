@@ -87,3 +87,12 @@ The frontend keeps its bearer token in session storage, verifies it with `/api/a
 Customer records are order-owned, Staff are restricted to orders they created, and Admin can oversee all orders. Customers cannot create or edit orders or change status. Customer, Staff and Admin selections are always checked on the server.
 
 Every order has a unique `orderNumber`, references to `customer` and `createdBy`, timestamps, and `Draft`, `Open`, `In Progress`, `Completed` or `Cancelled` status. `isArchived` is false by default and `archivedAt` is set only during archive. Archived orders are excluded from normal lists and remain available only to Admin.
+
+## 10. Order revisions
+
+- `POST /api/orders/:orderId/revisions` proposes new specifications for Admin or Staff.
+- `GET /api/orders/:orderId/revisions` returns paginated revision history, newest first.
+- `GET /api/orders/:orderId/revisions/:revisionId` returns a revision snapshot.
+- `GET /api/orders/:orderId/revisions/:revisionId/compare` returns the previous and proposed specifications plus the changed fields.
+
+Each revision has a unique sequential `versionNumber` within its order, the specification snapshots, a change summary, its proposer, a `Pending` status, and timestamps. Creating a proposal increments an order-specific version counter and inserts the revision in one MongoDB transaction. The proposal does not change `Order.specifications`. Snapshot fields are immutable and no revision update/delete APIs exist. Access to revision history is constrained by the same order ownership rules as order details. Customer approval and status decisions are not implemented in this step.
