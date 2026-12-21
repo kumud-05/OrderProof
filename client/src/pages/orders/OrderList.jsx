@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import api from '../../services/api'
 import PageHeader from '../../components/common/PageHeader'
@@ -7,7 +7,6 @@ import StatusBadge from '../../components/common/StatusBadge'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
 
 function OrderList({ role, basePath, allowCreate = false, allowArchived = false }) {
-  const location = useLocation()
   const [orders, setOrders] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 })
   const [search, setSearch] = useState('')
@@ -30,6 +29,7 @@ function OrderList({ role, basePath, allowCreate = false, allowArchived = false 
       })
       .then(({ data }) => {
         if (!active) return
+        setError('')
         setOrders(data.orders)
         setPagination(data.pagination)
       })
@@ -48,6 +48,7 @@ function OrderList({ role, basePath, allowCreate = false, allowArchived = false 
   }, [pagination.page, search, status, archived, allowArchived])
 
   const changePage = (page) => {
+    setError('')
     setLoading(true)
     setPagination((current) => ({ ...current, page }))
   }
@@ -76,7 +77,6 @@ function OrderList({ role, basePath, allowCreate = false, allowArchived = false 
               id="order-search"
               onChange={(event) => {
                 setSearch(event.target.value)
-                setLoading(true)
                 changePage(1)
               }}
               placeholder="Order number or title"
@@ -90,7 +90,6 @@ function OrderList({ role, basePath, allowCreate = false, allowArchived = false 
               id="order-status"
               onChange={(event) => {
                 setStatus(event.target.value)
-                setLoading(true)
                 changePage(1)
               }}
               value={status}
@@ -110,7 +109,6 @@ function OrderList({ role, basePath, allowCreate = false, allowArchived = false 
                   id="archived-orders"
                   onChange={(event) => {
                     setArchived(event.target.checked)
-                    setLoading(true)
                     changePage(1)
                   }}
                   type="checkbox"
@@ -153,7 +151,7 @@ function OrderList({ role, basePath, allowCreate = false, allowArchived = false 
                   <td>
                     <Link
                       className="fw-semibold text-decoration-none"
-                      to={`${basePath}/${order._id}${location.pathname.startsWith('/admin') ? '' : ''}`}
+                      to={`${basePath}/${order._id}`}
                     >
                       {order.orderNumber}
                     </Link>

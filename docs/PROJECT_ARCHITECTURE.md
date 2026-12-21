@@ -66,6 +66,7 @@ The API exposes these authentication endpoints:
 - `POST /api/auth/register` creates a Customer account. Public registration never accepts or assigns a privileged role.
 - `POST /api/auth/login` verifies email and password and returns a short-lived bearer token.
 - `GET /api/auth/me` returns the current account and requires a valid bearer token.
+- `GET /api/auth/users` returns safe user profile fields to Admin users only.
 - `POST /api/auth/staff` creates a Staff account and is restricted to Admin users.
 
 The first Admin is provisioned by running `node src/scripts/createInitialAdmin.js` from the `server` directory with the one-time `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_PASSWORD` values configured in the environment. The script refuses to create another Admin after one exists.

@@ -18,6 +18,12 @@ export const createAuthRouter = (options = {}) => {
   router.post("/login", controller.login);
   router.get("/me", controller.authenticate, controller.me);
   router.post("/logout", controller.authenticate, controller.logout);
+  router.get(
+    "/users",
+    controller.authenticate,
+    authorizeRoles("Admin"),
+    controller.listUsers
+  );
   router.post(
     "/staff",
     controller.authenticate,

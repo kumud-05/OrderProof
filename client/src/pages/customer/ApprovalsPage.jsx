@@ -10,6 +10,7 @@ function ApprovalsPage() {
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
   const [error, setError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
   const [message, setMessage] = useState('')
   const [reason, setReason] = useState('')
   const [rejecting, setRejecting] = useState(false)
@@ -19,6 +20,7 @@ function ApprovalsPage() {
     try {
       const { data } = await api.get('/approvals/pending')
       setError('')
+      setRefreshError('')
       setRevisions(data.revisions)
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Could not load pending approvals.')
@@ -58,6 +60,7 @@ function ApprovalsPage() {
 
     setSubmitting(true)
     setError('')
+    setRefreshError('')
     setMessage('')
     try {
       const { data } = await api.patch(
@@ -65,9 +68,14 @@ function ApprovalsPage() {
         decision === 'reject' ? { rejectionReason: reason.trim() } : {},
       )
       setMessage(data.message)
-      const { data: detailData } = await api.get(`/approvals/${selectedId}`)
-      setDetails(detailData.revision ?? data.revision)
+      setDetails(data.revision)
       await loadPending()
+      try {
+        const { data: detailData } = await api.get(`/approvals/${selectedId}`)
+        setDetails(detailData.revision)
+      } catch {
+        setRefreshError('Your decision was saved, but the latest proposal details could not be refreshed.')
+      }
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -90,6 +98,7 @@ function ApprovalsPage() {
       />
       {message && <div className="alert alert-success" role="status">{message}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      {refreshError && <div className="alert alert-warning" role="status">{refreshError}</div>}
 
       {loading ? (
         <section className="content-card"><LoadingSpinner label="Loading pending approvals" /></section>

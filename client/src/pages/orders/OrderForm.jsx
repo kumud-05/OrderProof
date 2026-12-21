@@ -17,7 +17,7 @@ function OrderForm({ basePath, editing = false }) {
     quotation: 0,
     deadline: '',
   })
-  const [loading, setLoading] = useState(editing)
+  const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 

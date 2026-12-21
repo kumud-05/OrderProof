@@ -236,6 +236,17 @@
   background: #fff;
 }
 
+.dashboard-stat-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-stat-link:hover .content-card {
+  border-color: #9ab9e8;
+}
+
 .revision-history-item {
   padding: 1rem;
   border: 1px solid #e6ecf3;

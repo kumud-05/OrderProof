@@ -118,6 +118,20 @@ export const createAuthController = ({
   const me = (req, res) =>
     res.status(200).json({ success: true, user: publicUser(req.user) });
 
+  const listUsers = async (_req, res, next) => {
+    try {
+      const users = await User.find({})
+        .select("name email role createdAt updatedAt")
+        .sort({ createdAt: -1 });
+      return res.status(200).json({
+        success: true,
+        users: users.map(publicUser),
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   const logout = async (req, res, next) => {
     try {
       const id = req.user.id ?? req.user._id;
@@ -142,6 +156,7 @@ export const createAuthController = ({
     createStaff: createAccount("Staff"),
     login,
     me,
+    listUsers,
     logout,
     authenticate: createAuthenticate({
       UserModel: User,

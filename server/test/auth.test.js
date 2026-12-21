@@ -38,6 +38,18 @@ const fakeUserModel = {
     const user = users.find((entry) => entry.id === id);
     return { select: async () => user };
   },
+  find() {
+    let result = [...users];
+    const query = {
+      select() { return query; },
+      sort() {
+        result.sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
+        return query;
+      },
+      then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); },
+    };
+    return query;
+  },
 };
 
 const request = async (path, options = {}) => {
@@ -259,6 +271,37 @@ test("Staff account creation also requires a valid token", async () => {
   });
 
   assert.equal(result.status, 401);
+});
+
+test("only Admin can list users and the response omits password hashes", async () => {
+  const customer = await post("/register", {
+    name: "Test Customer",
+    email: "listed-customer@example.com",
+    password,
+  });
+  const denied = await request("/users", {
+    headers: { authorization: `Bearer ${customer.body.token}` },
+  });
+  const admin = {
+    id: "list-admin",
+    _id: "list-admin",
+    name: "Test Admin",
+    email: "admin@example.com",
+    role: "Admin",
+  };
+  users.push(admin);
+  const allowed = await request("/users", {
+    headers: { authorization: `Bearer ${tokenFor(admin)}` },
+  });
+
+  assert.equal(denied.status, 403);
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.body.users.length, 2);
+  assert.ok(allowed.body.users.every((user) => !("passwordHash" in user)));
+  assert.deepEqual(
+    Object.keys(allowed.body.users[0]).sort(),
+    ["createdAt", "email", "id", "name", "role", "updatedAt"].sort()
+  );
 });
 
 test("authenticated logout is recorded without claiming token revocation", async () => {

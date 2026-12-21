@@ -1,17 +1,11 @@
-import PageHeader from '../../components/common/PageHeader'
+import DashboardSummary from '../../components/dashboard/DashboardSummary'
 
 function DashboardPage() {
   return (
-    <>
-      <PageHeader title="Admin dashboard" description="Your business overview starts here." />
-      <section className="dashboard-welcome">
-        <h2>Welcome to your workspace</h2>
-        <p>
-          Admins manage team access, oversee orders, and review audit history.
-          Use the navigation to move between these areas.
-        </p>
-      </section>
-    </>
+    <DashboardSummary
+      description="Manage team access, oversee orders, and review workspace activity."
+      role="Admin"
+    />
   )
 }
 
