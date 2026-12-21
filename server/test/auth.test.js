@@ -205,6 +205,20 @@ test("identity endpoint requires a token and returns the signed-in user", async 
   assert.equal("passwordHash" in valid.body.user, false);
 });
 
+test("invalid bearer tokens are rejected and create no login audit event", async () => {
+  await post("/register", {
+    name: "Test Customer",
+    email: "invalid-token@example.com",
+    password,
+  });
+  const result = await request("/me", {
+    headers: { authorization: "Bearer not-a-valid-jwt" },
+  });
+
+  assert.equal(result.status, 401);
+  assert.equal(auditEvents.filter((event) => event.action === "USER_LOGIN").length, 0);
+});
+
 test("expired tokens are rejected", async () => {
   const registered = await post("/register", {
     name: "Test Customer",

@@ -33,9 +33,11 @@ const matchesScope = (order, query) => {
   if (query.isArchived !== undefined && order.isArchived !== query.isArchived) return false;
   if (query.status && order.status !== query.status) return false;
   if (query.$or) {
-    const search = query.$or[0].title.$regex;
-    const haystack = `${order.title} ${order.description ?? ""} ${order.orderNumber}`.toLower();
-    if (!haystack.includes(search.toLowerCase())) return false;
+    const matchesText = query.$or.some((clause) => {
+      const [field, condition] = Object.entries(clause)[0];
+      return new RegExp(condition.$regex, condition.$options).test(order[field] ?? "");
+    });
+    if (!matchesText) return false;
   }
   return true;
 };
@@ -84,7 +86,7 @@ const fakeOrderModel = {
     const order = orders.find((entry) => matchesScope(entry, query));
     return {
       populate: async () => (order ? populateOrder(order) : null),
-      then: async (resolve) => resolve(order ? populateOrder(order) : null),
+      then: async (resolve, reject) => Promise.resolve(order ? populateOrder(order) : null).then(resolve, reject),
     };
   },
   findById(id) {
@@ -259,6 +261,127 @@ test("Customers can only see their own orders", async () => {
   assert.equal(own.status, 200);
   assert.equal(denied.status, 404);
   assert.equal(list.body.orders.length, 1);
+});
+
+test("customers cannot retrieve another customer's order by ID", async () => {
+  const foreignOrder = {
+    _id: new mongoose.Types.ObjectId(),
+    orderNumber: "OP-FOREIGN01",
+    customer: otherCustomerId,
+    createdBy: staffId,
+    title: "Private order",
+    description: "",
+    quantity: 1,
+    quotation: 10,
+    deadline: new Date("2030-01-31"),
+    status: "Open",
+    isArchived: false,
+    archivedAt: null,
+    async save() { return this; },
+  };
+  orders = [foreignOrder];
+
+  const denied = await request(`/${foreignOrder._id}`, {
+    role: "Customer",
+    user: customerId.toString(),
+  });
+
+  assert.equal(denied.status, 404);
+});
+
+test("non-Admins cannot retrieve, update, or change status of archived orders", async () => {
+  const archivedOrder = {
+    _id: orderId,
+    orderNumber: "OP-ARCHIVED1",
+    customer: customerId,
+    createdBy: staffId,
+    title: "Archived order",
+    description: "",
+    quantity: 2,
+    quotation: 20,
+    deadline: new Date("2030-01-31"),
+    status: "Open",
+    isArchived: true,
+    archivedAt: new Date(),
+    async save() { return this; },
+  };
+  orders = [archivedOrder];
+
+  for (const role of ["Customer", "Staff"]) {
+    const user = role === "Customer" ? customerId : staffId;
+    const detail = await request(`/${orderId}`, { role, user: user.toString() });
+    const update = await request(`/${orderId}`, {
+      method: "PATCH",
+      role,
+      user: user.toString(),
+      body: { title: "Should not update" },
+    });
+    const status = await request(`/${orderId}/status`, {
+      method: "PATCH",
+      role,
+      user: user.toString(),
+      body: { status: "Completed" },
+    });
+    assert.equal(detail.status, 404);
+    assert.equal(update.status, role === "Customer" ? 403 : 404);
+    assert.equal(status.status, role === "Customer" ? 403 : 404);
+  }
+
+  const adminDetail = await request(`/${orderId}`, {
+    role: "Admin",
+    user: adminId.toString(),
+  });
+  assert.equal(adminDetail.status, 200);
+  assert.equal(adminDetail.body.order.isArchived, true);
+});
+
+test("order listing supports literal search, status filters and pagination", async () => {
+  orders = [
+    {
+      _id: new mongoose.Types.ObjectId(),
+      orderNumber: "OP-LITERAL1",
+      customer: customerId,
+      createdBy: staffId,
+      title: "Batch 100% complete",
+      description: "",
+      quantity: 1,
+      quotation: 10,
+      deadline: new Date("2030-01-31"),
+      status: "Open",
+      isArchived: false,
+      archivedAt: null,
+    },
+    {
+      _id: new mongoose.Types.ObjectId(),
+      orderNumber: "OP-LITERAL2",
+      customer: customerId,
+      createdBy: staffId,
+      title: "Batch 1000 complete",
+      description: "",
+      quantity: 1,
+      quotation: 10,
+      deadline: new Date("2030-01-31"),
+      status: "Completed",
+      isArchived: false,
+      archivedAt: null,
+    },
+  ];
+
+  const literal = await request("?search=100%25&status=Open", {
+    role: "Customer",
+    user: customerId.toString(),
+  });
+  const paginated = await request("?page=1&limit=1", {
+    role: "Customer",
+    user: customerId.toString(),
+  });
+
+  assert.equal(literal.status, 200);
+  assert.equal(literal.body.orders.length, 1);
+  assert.equal(literal.body.orders[0].orderNumber, "OP-LITERAL1");
+  assert.equal(paginated.body.orders.length, 1);
+  assert.equal(paginated.body.pagination.total, 2);
+  assert.equal(paginated.body.pagination.pages, 2);
 });
 
 test("Staff cannot update or access another Staff member's order", async () => {

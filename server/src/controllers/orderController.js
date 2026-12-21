@@ -20,6 +20,7 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
   const findAccessibleOrder = async (id, actor) => {
     if (!mongoose.isValidObjectId(id)) return null;
     const query = applyScope({ _id: id }, actor);
+    if (actor.role !== "Admin") query.isArchived = false;
     return Order.findOne(query).populate("customer", "name email");
   };
 
@@ -47,10 +48,11 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
     }
     if (status) query.status = status;
     if (search) {
+      const literalSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       query.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
-        { orderNumber: { $regex: search, $options: "i" } },
+        { title: { $regex: literalSearch, $options: "i" } },
+        { description: { $regex: literalSearch, $options: "i" } },
+        { orderNumber: { $regex: literalSearch, $options: "i" } },
       ];
     }
 
