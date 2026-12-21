@@ -77,13 +77,28 @@ function RevisionHistory({ orderId }) {
                 <div>
                   <div className="fw-semibold">
                     Version {revision.versionNumber}
-                    <span className="badge text-bg-secondary ms-2">{revision.status}</span>
+                    <span className={`badge ms-2 ${
+                      (revision.approvalStatus === 'APPROVED' || revision.status === 'Approved')
+                        ? 'text-bg-success'
+                        : (revision.approvalStatus === 'REJECTED' || revision.status === 'Rejected')
+                          ? 'text-bg-danger'
+                          : 'text-bg-warning'
+                    }`}>
+                      {revision.approvalStatus || revision.status || 'PENDING'}
+                    </span>
                   </div>
                   <div className="small text-secondary mt-1">
                     Proposed by {revision.createdBy?.name || 'Unknown'} ·{' '}
                     {new Date(revision.createdAt).toLocaleString()}
                   </div>
                   <p className="mb-0 mt-2">{revision.changeSummary}</p>
+                  {revision.reviewedAt && (
+                    <p className="small text-secondary mb-0 mt-1">
+                      Reviewed{revision.reviewedBy?.name ? ` by ${revision.reviewedBy.name}` : ''}
+                      {' · '}{new Date(revision.reviewedAt).toLocaleString()}
+                      {revision.rejectionReason ? ` · ${revision.rejectionReason}` : ''}
+                    </p>
+                  )}
                 </div>
                 <button
                   className="btn btn-sm btn-outline-primary"

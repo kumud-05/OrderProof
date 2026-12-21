@@ -5,6 +5,7 @@ import morgan from "morgan";
 import mongoose from "mongoose";
 import authRoutes from "./routes/authRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
+import approvalRoutes from "./routes/approvalRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -23,6 +24,7 @@ app.use(morgan("dev"));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/approvals", approvalRoutes);
 
 app.get("/", (req, res) => {
   res.send("OrderProof API is running");

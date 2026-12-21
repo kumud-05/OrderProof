@@ -95,4 +95,13 @@ Every order has a unique `orderNumber`, references to `customer` and `createdBy`
 - `GET /api/orders/:orderId/revisions/:revisionId` returns a revision snapshot.
 - `GET /api/orders/:orderId/revisions/:revisionId/compare` returns the previous and proposed specifications plus the changed fields.
 
-Each revision has a unique sequential `versionNumber` within its order, the specification snapshots, a change summary, its proposer, a `Pending` status, and timestamps. Creating a proposal increments an order-specific version counter and inserts the revision in one MongoDB transaction. The proposal does not change `Order.specifications`. Snapshot fields are immutable and no revision update/delete APIs exist. Access to revision history is constrained by the same order ownership rules as order details. Customer approval and status decisions are not implemented in this step.
+Each revision has a unique sequential `versionNumber` within its order, the specification snapshots, a change summary, its proposer, approval status, and timestamps. Creating a proposal increments an order-specific version counter and inserts the revision in one MongoDB transaction. The proposal does not change `Order.specifications`. Snapshot fields are immutable and no revision update/delete APIs exist. Access to revision history is constrained by the same order ownership rules as order details.
+
+## 11. Customer revision approvals
+
+- `GET /api/approvals/pending` lists pending revisions for the authenticated Customer.
+- `GET /api/approvals/:revisionId` returns a revision only when it belongs to an order assigned to the authenticated Customer.
+- `PATCH /api/approvals/:revisionId/approve` approves a pending revision.
+- `PATCH /api/approvals/:revisionId/reject` rejects a pending revision and requires a reason.
+
+Approval state is `PENDING`, `APPROVED`, or `REJECTED`. A decision records `reviewedBy`, `reviewedAt`, and (for rejection) `rejectionReason`. A MongoDB transaction conditionally changes only pending revisions and, on approval, applies the proposed specifications to the order in the same commit. Rejection never changes the order. A proposal whose previous specification snapshot no longer matches the current order returns a conflict and stays pending; a new proposal must be submitted. Customers can decide only revisions attached to their own orders; Staff/Admin cannot decide for a Customer. No audit-history events are recorded yet.

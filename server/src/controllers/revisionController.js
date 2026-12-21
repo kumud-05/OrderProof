@@ -66,6 +66,7 @@ export const createRevisionController = ({
       const [revisions, total] = await Promise.all([
         Revision.find(revisionQuery)
           .populate("createdBy", "name email")
+          .populate("reviewedBy", "name email")
           .sort({ versionNumber: -1 })
           .skip((page - 1) * limit)
           .limit(limit),
@@ -167,7 +168,9 @@ export const createRevisionController = ({
       const revision = await Revision.findOne({
         _id: req.params.revisionId,
         order: order._id,
-      }).populate("createdBy", "name email");
+      })
+        .populate("createdBy", "name email")
+        .populate("reviewedBy", "name email");
       if (!revision) {
         return res.status(404).json({ success: false, message: "Revision not found." });
       }
@@ -195,7 +198,9 @@ export const createRevisionController = ({
       const revision = await Revision.findOne({
         _id: req.params.revisionId,
         order: order._id,
-      }).populate("createdBy", "name email");
+      })
+        .populate("createdBy", "name email")
+        .populate("reviewedBy", "name email");
       if (!revision) {
         return res.status(404).json({ success: false, message: "Revision not found." });
       }
