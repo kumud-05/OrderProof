@@ -8,7 +8,7 @@ import RevisionHistory from '../../components/orders/RevisionHistory'
 import RevisionProposalForm from '../../components/orders/RevisionProposalForm'
 import AuditHistory from '../../components/audit/AuditHistory'
 
-function OrderDetail({ basePath, canManage = false, canArchive = false }) {
+function OrderDetail({ basePath, canManage = false, canArchive = false, canDelete = false }) {
   const { orderId } = useParams()
   const [order, setOrder] = useState(null)
   const [status, setStatus] = useState('')
@@ -68,6 +68,20 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
     }
   }
 
+  const deleteOrder = async () => {
+    if (!window.confirm('Are you sure you want to delete this order? This order will be moved to the deleted state and will no longer appear in active order listings.')) return
+    setSaving(true)
+    setError('')
+    try {
+      await api.delete(`/orders/${orderId}`)
+      window.location.assign(basePath)
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not delete this order.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   if (loading) return <section className="content-card"><LoadingSpinner label="Loading order" /></section>
   if (!order) return <div className="alert alert-danger" role="alert">{error || 'Order not found.'}</div>
 
@@ -83,6 +97,11 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
             Edit order
           </Link>
         )}
+        {canDelete && (
+          <button className="btn btn-outline-danger" disabled={saving} onClick={deleteOrder} type="button">
+            Delete order
+          </button>
+        )}
       </div>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       <section className="content-card">
@@ -93,12 +112,18 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
         <dl className="row mb-0">
           <dt className="col-md-3">Customer</dt>
           <dd className="col-md-9">{order.customer?.name || '—'}{order.customer?.email ? ` · ${order.customer.email}` : ''}</dd>
+          <dt className="col-md-3">Created by</dt>
+          <dd className="col-md-9">{order.createdBy?.name || '—'}</dd>
           <dt className="col-md-3">Quantity</dt>
           <dd className="col-md-9">{order.quantity}</dd>
           <dt className="col-md-3">Quotation</dt>
           <dd className="col-md-9">{order.quotation}</dd>
           <dt className="col-md-3">Deadline</dt>
           <dd className="col-md-9">{order.deadline ? new Date(order.deadline).toLocaleDateString() : '—'}</dd>
+          <dt className="col-md-3">Current version</dt>
+          <dd className="col-md-9">v{order.revisionVersionCounter ?? 0}</dd>
+          <dt className="col-md-3">Created</dt>
+          <dd className="col-md-9">{order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</dd>
           <dt className="col-md-3">Description</dt>
           <dd className="col-md-9">{order.description || '—'}</dd>
           <dt className="col-md-3">Specifications</dt>

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import Order from "../models/Order.js";
 import User from "../models/User.js";
+import Revision from "../models/Revision.js";
 import { authenticate, authorizeRoles } from "../middleware/authMiddleware.js";
 import { validateBody } from "../middleware/validateRequest.js";
 import { createOrderController } from "../controllers/orderController.js";
@@ -22,6 +23,7 @@ export const createOrderRouter = (options = {}) => {
   const controller = createOrderController({
     Order: options.Order ?? Order,
     User: options.User ?? User,
+    Revision: options.Revision ?? Revision,
     audit,
   });
   const auditController = createAuditController({
@@ -70,6 +72,16 @@ export const createOrderRouter = (options = {}) => {
     authorizeRoles("Admin"),
     validateBody(archiveOrderSchema),
     controller.archive
+  );
+  router.delete(
+    "/:orderId",
+    authorizeRoles("Admin", "Staff"),
+    controller.softDelete
+  );
+  router.patch(
+    "/:orderId/restore",
+    authorizeRoles("Admin"),
+    controller.restoreDeleted
   );
 
   return router;

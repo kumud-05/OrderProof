@@ -25,6 +25,7 @@ export const createApprovalController = ({
       const orders = await Order.find({
         customer: req.user.id ?? req.user._id,
         isArchived: false,
+        deletedAt: null,
       }).select("_id orderNumber title");
       const orderIds = orders.map((order) => order._id);
       const revisions = await Revision.find({
@@ -56,6 +57,7 @@ export const createApprovalController = ({
       const orders = await Order.find({
         customer: req.user.id ?? req.user._id,
         isArchived: false,
+        deletedAt: null,
       }).select("_id");
       const orderIds = orders.map((order) => order._id);
       const revision = await Revision.findOne({
@@ -96,6 +98,7 @@ export const createApprovalController = ({
           _id: orderLookup.order,
           customer: req.user.id ?? req.user._id,
           isArchived: false,
+          deletedAt: null,
         }).session(session);
         if (!order) {
           const error = new Error("Revision not found.");

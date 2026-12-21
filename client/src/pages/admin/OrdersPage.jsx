@@ -6,6 +6,8 @@ function OrdersPage() {
       role="Admin"
       basePath="/admin/orders"
       allowArchived
+      allowDelete
+      allowDeleted
       allowCreate
     />
   )

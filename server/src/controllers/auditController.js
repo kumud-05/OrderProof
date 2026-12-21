@@ -32,8 +32,8 @@ export const createAuditController = ({ AuditLog, Order }) => {
   const visibleOrderIds = async (user) => {
     if (user.role === "Admin") return [];
     const scope = user.role === "Customer"
-      ? { customer: actorId(user) }
-      : { createdBy: actorId(user) };
+      ? { customer: actorId(user), deletedAt: null }
+      : { createdBy: actorId(user), deletedAt: null };
     const orders = await Order.find(scope).select("_id");
     return orders.map((order) => order._id);
   };
@@ -84,6 +84,7 @@ export const createAuditController = ({ AuditLog, Order }) => {
       if (req.user.role === "Customer") orderQuery.customer = actorId(req.user);
       if (req.user.role === "Staff") orderQuery.createdBy = actorId(req.user);
       if (req.user.role !== "Admin") orderQuery.isArchived = false;
+      orderQuery.deletedAt = null;
       const order = await Order.findOne(orderQuery).select("_id");
       if (!order) {
         return res.status(404).json({ success: false, message: "Order not found." });

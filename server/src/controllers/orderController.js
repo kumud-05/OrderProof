@@ -10,7 +10,7 @@ const publicUser = (user) => {
   };
 };
 
-export const createOrderController = ({ Order, User, audit = async () => {} }) => {
+export const createOrderController = ({ Order, User, Revision, audit = async () => {} }) => {
   const applyScope = (query, actor) => {
     if (actor.role === "Customer") query.customer = actor.id ?? actor._id;
     if (actor.role === "Staff") query.createdBy = actor.id ?? actor._id;
@@ -19,9 +19,16 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
 
   const findAccessibleOrder = async (id, actor) => {
     if (!mongoose.isValidObjectId(id)) return null;
-    const query = applyScope({ _id: id }, actor);
+    const query = applyScope({ _id: id, deletedAt: null }, actor);
     if (actor.role !== "Admin") query.isArchived = false;
-    return Order.findOne(query).populate("customer", "name email");
+    const orderQuery = Order.findOne(query);
+    if (typeof orderQuery.select === "function") {
+      orderQuery.select("+revisionVersionCounter");
+    }
+    return orderQuery.populate([
+      { path: "customer", select: "name email" },
+      { path: "createdBy", select: "name email" },
+    ]);
   };
 
   const list = async (req, res, next) => {
@@ -37,8 +44,19 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
       });
     }
 
-    const { page, limit, search, status, archived } = parsed.data;
+    const { page, limit, search, status, archived, deleted } = parsed.data;
     const query = applyScope({}, req.user);
+    if (deleted === "true") {
+      if (req.user.role !== "Admin") {
+        return res.status(403).json({
+          success: false,
+          message: "Only Admin users can view deleted orders.",
+        });
+      }
+      query.deletedAt = { $ne: null };
+    } else {
+      query.deletedAt = null;
+    }
     query.isArchived = archived === "true";
     if (archived === "true" && req.user.role !== "Admin") {
       return res.status(403).json({
@@ -57,8 +75,12 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
     }
 
     try {
+      const ordersQuery = Order.find(query);
+      if (typeof ordersQuery.select === "function") {
+        ordersQuery.select("+revisionVersionCounter");
+      }
       const [orders, total] = await Promise.all([
-        Order.find(query)
+        ordersQuery
           .populate("customer", "name email")
           .populate("createdBy", "name email")
           .sort({ createdAt: -1 })
@@ -242,6 +264,9 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
       if (!order) {
         return res.status(404).json({ success: false, message: "Order not found." });
       }
+      if (order.deletedAt) {
+        return res.status(404).json({ success: false, message: "Deleted orders cannot be archived." });
+      }
       const wasArchived = order.isArchived;
       order.isArchived = req.validatedBody.isArchived;
       order.archivedAt = req.validatedBody.isArchived ? new Date() : null;
@@ -264,5 +289,94 @@ export const createOrderController = ({ Order, User, audit = async () => {} }) =
     }
   };
 
-  return { list, customers, create, detail, update, updateStatus, archive };
+  const softDelete = async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.orderId)) {
+        return res.status(404).json({ success: false, message: "Order not found." });
+      }
+      const order = await Order.findOne({
+        _id: req.params.orderId,
+        deletedAt: null,
+      });
+      if (!order) {
+        return res.status(404).json({ success: false, message: "Order not found." });
+      }
+
+      if (req.user.role === "Staff") {
+        const creatorId = order.createdBy?.id ?? order.createdBy?._id ?? order.createdBy;
+        if (creatorId?.toString() !== (req.user.id ?? req.user._id).toString()) {
+          return res.status(403).json({
+            success: false,
+            message: "Staff users can delete only orders they created.",
+          });
+        }
+
+        if (Revision) {
+          const protectedRevision = await Revision.findOne({
+            order: order._id,
+            $or: [
+              { approvalStatus: "PENDING" },
+              { approvalStatus: "APPROVED" },
+              { approvalStatus: { $exists: false }, status: { $in: ["Pending", "Approved"] } },
+            ],
+          }).select("_id");
+          if (protectedRevision) {
+            return res.status(409).json({
+              success: false,
+              message: "This order has a pending or approved revision and cannot be deleted.",
+            });
+          }
+        }
+      }
+
+      order.deletedAt = new Date();
+      order.deletedBy = req.user.id ?? req.user._id;
+      await order.save();
+      await audit({
+        actor: req.user.id ?? req.user._id,
+        action: "ORDER_DELETED",
+        entityType: "Order",
+        entityId: order._id,
+        description: `Order ${order.orderNumber} moved to deleted state.`,
+        metadata: {
+          orderId: order._id.toString(),
+          actorRole: req.user.role,
+        },
+      });
+      return res.status(200).json({ success: true, order });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  const restoreDeleted = async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.orderId)) {
+        return res.status(404).json({ success: false, message: "Order not found." });
+      }
+      const order = await Order.findOne({
+        _id: req.params.orderId,
+        deletedAt: { $ne: null },
+      });
+      if (!order) {
+        return res.status(404).json({ success: false, message: "Deleted order not found." });
+      }
+      order.deletedAt = null;
+      order.deletedBy = null;
+      await order.save();
+      await audit({
+        actor: req.user.id ?? req.user._id,
+        action: "ORDER_RESTORED",
+        entityType: "Order",
+        entityId: order._id,
+        description: `Deleted order ${order.orderNumber} restored.`,
+        metadata: { orderId: order._id.toString(), actorRole: req.user.role },
+      });
+      return res.status(200).json({ success: true, order });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
+  return { list, customers, create, detail, update, updateStatus, archive, softDelete, restoreDeleted };
 };

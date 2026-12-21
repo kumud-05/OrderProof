@@ -5,7 +5,7 @@ import { listRevisionSchema } from "../validators/revisionSchemas.js";
 const actorId = (user) => user.id ?? user._id;
 
 const accessQuery = (orderId, user) => {
-  const query = { _id: orderId, isArchived: false };
+  const query = { _id: orderId, isArchived: false, deletedAt: null };
   if (user.role === "Customer") query.customer = actorId(user);
   if (user.role === "Staff") query.createdBy = actorId(user);
   return query;

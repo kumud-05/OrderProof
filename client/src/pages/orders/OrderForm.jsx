@@ -8,11 +8,13 @@ function OrderForm({ basePath, editing = false }) {
   const { orderId } = useParams()
   const navigate = useNavigate()
   const [customers, setCustomers] = useState([])
+  const [specificationRows, setSpecificationRows] = useState([
+    { id: 'initial-specification', name: '', value: '' },
+  ])
   const [values, setValues] = useState({
     customerId: '',
     title: '',
     description: '',
-    specificationsText: '',
     quantity: 1,
     quotation: 0,
     deadline: '',
@@ -36,14 +38,23 @@ function OrderForm({ basePath, editing = false }) {
             customerId: order.customer?._id ?? order.customer?.id ?? '',
             title: order.title,
             description: order.description ?? '',
-            specificationsText:
-              order.specifications && typeof order.specifications === 'object'
-                ? JSON.stringify(order.specifications, null, 2)
-                : '',
             quantity: order.quantity,
             quotation: order.quotation,
             deadline: order.deadline ? new Date(order.deadline).toISOString().slice(0, 10) : '',
           })
+          const existingSpecifications =
+            order.specifications && typeof order.specifications === 'object'
+              ? Object.entries(order.specifications)
+              : []
+          setSpecificationRows(
+            existingSpecifications.length
+              ? existingSpecifications.map(([name, value], index) => ({
+                id: `existing-specification-${index}`,
+                name,
+                value: typeof value === 'string' ? value : JSON.stringify(value),
+              }))
+              : [{ id: 'initial-specification', name: '', value: '' }],
+          )
         }
       } catch (requestError) {
         if (active) setError(requestError.response?.data?.message || 'Could not load the form.')
@@ -60,21 +71,49 @@ function OrderForm({ basePath, editing = false }) {
     setValues((current) => ({ ...current, [name]: value }))
   }
 
+  const updateSpecification = (id, field, value) => {
+    setSpecificationRows((current) => current.map((row) =>
+      row.id === id ? { ...row, [field]: value } : row,
+    ))
+  }
+
+  const addSpecification = () => {
+    setSpecificationRows((current) => [
+      ...current,
+      { id: `specification-${Date.now()}-${current.length}`, name: '', value: '' },
+    ])
+  }
+
+  const removeSpecification = (id) => {
+    setSpecificationRows((current) => {
+      const remaining = current.filter((row) => row.id !== id)
+      return remaining.length
+        ? remaining
+        : [{ id: `specification-${Date.now()}`, name: '', value: '' }]
+    })
+  }
+
   const submit = async (event) => {
     event.preventDefault()
     setError('')
-    setSubmitting(true)
 
-    let specifications = {}
-    if (values.specificationsText.trim()) {
-      try {
-        specifications = JSON.parse(values.specificationsText)
-      } catch {
-        setError('Specifications must be valid JSON.')
-        setSubmitting(false)
-        return
-      }
+    const filledRows = specificationRows.filter((row) =>
+      row.name.trim() || row.value.trim(),
+    )
+    if (filledRows.some((row) => !row.name.trim() || !row.value.trim())) {
+      setError('Specification names and values cannot be empty.')
+      return
     }
+    const names = filledRows.map((row) => row.name.trim().toLowerCase())
+    if (new Set(names).size !== names.length) {
+      setError('Specification names must be unique.')
+      return
+    }
+    const specifications = Object.fromEntries(
+      filledRows.map((row) => [row.name.trim(), row.value.trim()]),
+    )
+
+    setSubmitting(true)
 
     const payload = {
       title: values.title,
@@ -163,16 +202,52 @@ function OrderForm({ basePath, editing = false }) {
             />
           </div>
           <div className="col-12">
-            <label className="form-label" htmlFor="order-specifications">Specifications (JSON)</label>
-            <textarea
-              className="form-control font-monospace"
-              id="order-specifications"
-              name="specificationsText"
-              onChange={setField}
-              placeholder={'{\n  "color": "Blue"\n}'}
-              rows={5}
-              value={values.specificationsText}
-            />
+            <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <span className="form-label mb-0">Specifications</span>
+              <button className="btn btn-sm btn-outline-primary" onClick={addSpecification} type="button">
+                Add Specification
+              </button>
+            </div>
+            <div className="d-flex flex-column gap-2">
+              {specificationRows.map((row) => (
+                <div className="row g-2" key={row.id}>
+                  <div className="col-md-5">
+                    <label className="form-label visually-hidden" htmlFor={`specification-name-${row.id}`}>
+                      Specification Name
+                    </label>
+                    <input
+                      className="form-control"
+                      id={`specification-name-${row.id}`}
+                      onChange={(event) => updateSpecification(row.id, 'name', event.target.value)}
+                      placeholder="Specification Name"
+                      value={row.name}
+                    />
+                  </div>
+                  <div className="col-md-5">
+                    <label className="form-label visually-hidden" htmlFor={`specification-value-${row.id}`}>
+                      Specification Value
+                    </label>
+                    <input
+                      className="form-control"
+                      id={`specification-value-${row.id}`}
+                      onChange={(event) => updateSpecification(row.id, 'value', event.target.value)}
+                      placeholder="Specification Value"
+                      value={row.value}
+                    />
+                  </div>
+                  <div className="col-md-2">
+                    <button
+                      aria-label={`Remove ${row.name || 'specification'}`}
+                      className="btn btn-outline-danger w-100"
+                      onClick={() => removeSpecification(row.id)}
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
           <div className="col-md-4">
             <label className="form-label" htmlFor="order-quantity">Quantity</label>

@@ -44,4 +44,5 @@ export const listOrderSchema = z.object({
   search: z.string().trim().max(160).optional(),
   status: orderStatusSchema.optional(),
   archived: z.enum(["true", "false"]).optional(),
+  deleted: z.enum(["true", "false"]).optional(),
 });

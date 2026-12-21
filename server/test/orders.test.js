@@ -171,7 +171,7 @@ test("create schema validates quote, quantity and deadline", () => {
     customerId: customerId.toString(),
     title: "Printed labels",
     description: "",
-    specifications: { size: "A4" },
+    specifications: { color: "Blue", material: "Mesh", size: "Medium" },
     quantity: 50,
     quotation: 125.5,
     deadline: "2030-01-31",
@@ -200,7 +200,7 @@ test("Staff can create and list an order for a Customer", async () => {
       customerId: customerId.toString(),
       title: "Printed labels",
       description: "Blue labels",
-      specifications: { size: "A4" },
+      specifications: { color: "Blue", material: "Mesh", size: "Medium" },
       quantity: 50,
       quotation: 125.5,
       deadline: "2030-01-31",
@@ -208,6 +208,11 @@ test("Staff can create and list an order for a Customer", async () => {
   });
   assert.equal(created.status, 201);
   assert.match(created.body.order.orderNumber, /^OP-[A-F0-9]{8}$/);
+  assert.deepEqual(created.body.order.specifications, {
+    color: "Blue",
+    material: "Mesh",
+    size: "Medium",
+  });
   assert.equal(auditEvents[0].action, "ORDER_CREATED");
 
   const listed = await request("", { role: "Staff", user: staffId.toString() });

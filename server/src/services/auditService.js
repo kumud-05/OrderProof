@@ -6,6 +6,8 @@ const allowedMetadataKeys = new Set([
   "fromStatus",
   "toStatus",
   "role",
+  "actorRole",
+  "revisionId",
 ]);
 
 export const createAuditService = ({ AuditLog }) => ({
