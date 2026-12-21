@@ -11,7 +11,7 @@ function AuditTimeline({ logs }) {
   }
 
   return (
-    <ol className="list-group list-group-flush">
+    <ol className="list-group list-group-flush audit-timeline">
       {logs.map((log) => (
         <li className="list-group-item px-0 py-3" key={log._id}>
           <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">

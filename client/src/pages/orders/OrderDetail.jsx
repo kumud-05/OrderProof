@@ -51,6 +51,9 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
   }
 
   const toggleArchive = async () => {
+    const action = order.isArchived ? 'restore' : 'archive'
+    if (!window.confirm(`Are you sure you want to ${action} ${order.orderNumber}?`)) return
+
     setSaving(true)
     setError('')
     try {
@@ -100,7 +103,7 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
           <dd className="col-md-9">{order.description || '—'}</dd>
           <dt className="col-md-3">Specifications</dt>
           <dd className="col-md-9">
-            <pre className="mb-0 bg-light border rounded p-3">
+            <pre className="mb-0 bg-light border rounded p-3 overflow-auto">
               {JSON.stringify(order.specifications ?? {}, null, 2)}
             </pre>
           </dd>

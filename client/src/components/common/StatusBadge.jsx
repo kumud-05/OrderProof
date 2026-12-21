@@ -8,7 +8,7 @@ const statusClasses = {
 
 function StatusBadge({ status }) {
   return (
-    <span className={`badge text-bg-${statusClasses[status] ?? 'secondary'}`}>
+    <span className={`badge status-badge text-bg-${statusClasses[status] ?? 'secondary'}`}>
       {status}
     </span>
   )

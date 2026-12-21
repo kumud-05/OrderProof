@@ -57,6 +57,8 @@ function ApprovalsPage() {
       setError('Please provide a reason before rejecting this proposal.')
       return
     }
+    const decisionLabel = decision === 'approve' ? 'approve' : 'reject'
+    if (!window.confirm(`Are you sure you want to ${decisionLabel} this proposed change?`)) return
 
     setSubmitting(true)
     setError('')
