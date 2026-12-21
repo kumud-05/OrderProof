@@ -12,6 +12,7 @@ const adminId = new mongoose.Types.ObjectId();
 const orderId = new mongoose.Types.ObjectId();
 
 let orders = [];
+const auditEvents = [];
 const users = [
   { _id: customerId, id: customerId.toString(), name: "Customer One", email: "customer@example.com", role: "Customer" },
   { _id: otherCustomerId, id: otherCustomerId.toString(), name: "Customer Two", email: "other@example.com", role: "Customer" },
@@ -124,6 +125,7 @@ before(async () => {
     createOrderRouter({
       Order: fakeOrderModel,
       User: fakeUserModel,
+      audit: async (event) => auditEvents.push(event),
       authenticate: (req, _res, next) => {
         const role = req.get("x-test-role");
         const id = req.get("x-test-user");
@@ -146,6 +148,7 @@ after(async () => {
 
 beforeEach(() => {
   orders = [];
+  auditEvents.length = 0;
 });
 
 const request = async (path, { method = "GET", role = "Customer", user, body } = {}) => {
@@ -203,6 +206,7 @@ test("Staff can create and list an order for a Customer", async () => {
   });
   assert.equal(created.status, 201);
   assert.match(created.body.order.orderNumber, /^OP-[A-F0-9]{8}$/);
+  assert.equal(auditEvents[0].action, "ORDER_CREATED");
 
   const listed = await request("", { role: "Staff", user: staffId.toString() });
   assert.equal(listed.status, 200);
@@ -355,6 +359,10 @@ test("Only Admin can archive and restore orders", async () => {
 
   assert.equal(denied.status, 403);
   assert.equal(archived.status, 200);
+  assert.deepEqual(
+    auditEvents.map((event) => event.action),
+    ["ORDER_ARCHIVED", "ORDER_RESTORED"]
+  );
   assert.equal(archived.body.order.isArchived, true);
   assert.equal(archivedList.body.orders.length, 1);
   assert.equal(restored.status, 200);

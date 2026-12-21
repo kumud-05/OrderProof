@@ -10,6 +10,7 @@ export const createRevisionRouter = (options = {}) => {
   const controller = createRevisionController({
     Order: options.Order ?? Order,
     Revision: options.Revision ?? Revision,
+    audit: options.audit,
     startSession: options.startSession,
   });
   const router = Router({ mergeParams: true });

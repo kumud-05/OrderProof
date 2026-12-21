@@ -11,11 +11,22 @@ import {
   updateOrderSchema,
 } from "../validators/orderSchemas.js";
 import { createRevisionRouter } from "./revisionRoutes.js";
+import AuditLog from "../models/AuditLog.js";
+import { createAuditService } from "../services/auditService.js";
+import { createAuditController } from "../controllers/auditController.js";
 
 export const createOrderRouter = (options = {}) => {
+  const audit = options.audit ?? createAuditService({
+    AuditLog: options.AuditLog ?? AuditLog,
+  }).record;
   const controller = createOrderController({
     Order: options.Order ?? Order,
     User: options.User ?? User,
+    audit,
+  });
+  const auditController = createAuditController({
+    AuditLog: options.AuditLog ?? AuditLog,
+    Order: options.Order ?? Order,
   });
   const authenticateMiddleware =
     options.authenticate ?? authenticate;
@@ -27,12 +38,14 @@ export const createOrderRouter = (options = {}) => {
     createRevisionRouter({
       Order: options.Order,
       Revision: options.Revision,
+      audit,
       authenticate: options.revisionAuthenticate ?? authenticateMiddleware,
       startSession: options.startSession,
     })
   );
   router.get("/customers", authorizeRoles("Admin", "Staff"), controller.customers);
   router.get("/", controller.list);
+  router.get("/:orderId/audit-logs", auditController.orderHistory);
   router.post(
     "/",
     authorizeRoles("Admin", "Staff"),

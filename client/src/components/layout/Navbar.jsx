@@ -4,7 +4,7 @@ import useAuth from '../../hooks/useAuth'
 import { getDashboardPath } from '../../utils/auth'
 
 function Navbar() {
-  const { user, logout, isLoading } = useAuth()
+  const { user, logout, logoutError, isLoading } = useAuth()
 
   return (
     <nav className="navbar public-navbar">
@@ -39,6 +39,11 @@ function Navbar() {
             </>
           )}
         </div>
+        {logoutError && (
+          <div className="container">
+            <div className="alert alert-warning py-2 my-2" role="alert">{logoutError}</div>
+          </div>
+        )}
       </div>
     </nav>
   )

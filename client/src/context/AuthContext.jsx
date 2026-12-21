@@ -6,11 +6,13 @@ const TOKEN_KEY = 'orderproof-token'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [logoutError, setLogoutError] = useState('')
   const [isLoading, setIsLoading] = useState(() =>
     Boolean(window.sessionStorage.getItem(TOKEN_KEY)),
   )
 
   const saveSession = useCallback(({ token, user: authenticatedUser }) => {
+    setLogoutError('')
     window.sessionStorage.setItem(TOKEN_KEY, token)
     setUser(authenticatedUser)
   }, [])
@@ -33,9 +35,18 @@ export function AuthProvider({ children }) {
     [saveSession],
   )
 
-  const logout = useCallback(() => {
-    window.sessionStorage.removeItem(TOKEN_KEY)
-    setUser(null)
+  const logout = useCallback(async () => {
+    setLogoutError('')
+    try {
+      await api.post('/auth/logout')
+    } catch {
+      setLogoutError(
+        'The server could not record sign-out. You were signed out locally, but this token may remain valid until it expires.',
+      )
+    } finally {
+      window.sessionStorage.removeItem(TOKEN_KEY)
+      setUser(null)
+    }
   }, [])
 
   useEffect(() => {
@@ -62,8 +73,8 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, isLoading, login, register, logout }),
-    [user, isLoading, login, register, logout],
+    () => ({ user, isLoading, login, register, logout, logoutError }),
+    [user, isLoading, login, register, logout, logoutError],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

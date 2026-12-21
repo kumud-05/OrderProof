@@ -13,6 +13,7 @@ const revisionId = new mongoose.Types.ObjectId();
 let orders;
 let revisions;
 let transactionTail;
+const auditEvents = [];
 
 const queryResult = (value) => {
   const query = {
@@ -102,6 +103,7 @@ before(async () => {
     createApprovalRouter({
       Order: fakeOrderModel,
       Revision: fakeRevisionModel,
+      audit: async (event) => auditEvents.push(event),
       startSession,
       now: () => new Date("2026-12-21T00:00:00.000Z"),
       authenticate: (req, _res, next) => {
@@ -154,6 +156,7 @@ beforeEach(() => {
     },
   ];
   transactionTail = Promise.resolve();
+  auditEvents.length = 0;
 });
 
 const request = async (path, { method = "GET", role = "Customer", user = customerId, body } = {}) => {
@@ -200,6 +203,7 @@ test("approval atomically records reviewer/time and applies proposed specificati
   assert.equal(revisions[0].reviewedBy.toString(), customerId.toString());
   assert.equal(revisions[0].reviewedAt.toISOString(), "2026-12-21T00:00:00.000Z");
   assert.deepEqual(orders[0].specifications, { color: "blue", size: "small" });
+  assert.equal(auditEvents[0].action, "REVISION_APPROVED");
 });
 
 test("rejection requires a reason and leaves current specifications unchanged", async () => {
@@ -218,6 +222,8 @@ test("rejection requires a reason and leaves current specifications unchanged", 
   assert.equal(revisions[0].rejectionReason, "Color is not correct");
   assert.equal(revisions[0].reviewedBy.toString(), customerId.toString());
   assert.deepEqual(orders[0].specifications, { color: "red", size: "small" });
+  assert.equal(auditEvents.length, 1);
+  assert.equal(auditEvents[0].action, "REVISION_REJECTED");
 });
 
 test("Staff cannot decide a revision", async () => {
@@ -263,6 +269,7 @@ test("simultaneous approve and reject requests result in only one decision", asy
   const statuses = [approved.status, rejected.status].sort();
 
   assert.deepEqual(statuses, [200, 409]);
+  assert.equal(auditEvents.length, 1);
   assert.ok(["APPROVED", "REJECTED"].includes(revisions[0].approvalStatus));
   if (revisions[0].approvalStatus === "APPROVED") {
     assert.deepEqual(orders[0].specifications, { color: "blue", size: "small" });
@@ -279,4 +286,5 @@ test("approval refuses stale proposals without deciding or overwriting newer spe
   assert.equal(result.body.staleRevision, true);
   assert.equal(revisions[0].approvalStatus, "PENDING");
   assert.deepEqual(orders[0].specifications, { color: "green", size: "large" });
+  assert.equal(auditEvents.length, 0);
 });

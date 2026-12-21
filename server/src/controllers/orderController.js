@@ -10,7 +10,7 @@ const publicUser = (user) => {
   };
 };
 
-export const createOrderController = ({ Order, User }) => {
+export const createOrderController = ({ Order, User, audit = async () => {} }) => {
   const applyScope = (query, actor) => {
     if (actor.role === "Customer") query.customer = actor.id ?? actor._id;
     if (actor.role === "Staff") query.createdBy = actor.id ?? actor._id;
@@ -108,6 +108,14 @@ export const createOrderController = ({ Order, User }) => {
         createdBy: req.user.id ?? req.user._id,
         deadline: new Date(req.validatedBody.deadline),
       });
+      await audit({
+        actor: req.user.id ?? req.user._id,
+        action: "ORDER_CREATED",
+        entityType: "Order",
+        entityId: order._id,
+        description: `Order ${order.orderNumber} created.`,
+        metadata: { orderId: order._id.toString() },
+      });
       const populated = await Order.findById(order._id)
         .populate("customer", "name email")
         .populate("createdBy", "name email");
@@ -173,6 +181,14 @@ export const createOrderController = ({ Order, User }) => {
 
       Object.assign(order, updates);
       await order.save();
+      await audit({
+        actor: req.user.id ?? req.user._id,
+        action: "ORDER_UPDATED",
+        entityType: "Order",
+        entityId: order._id,
+        description: `Order ${order.orderNumber} updated.`,
+        metadata: { orderId: order._id.toString() },
+      });
       await order.populate([
         { path: "customer", select: "name email" },
         { path: "createdBy", select: "name email" },
@@ -192,8 +208,23 @@ export const createOrderController = ({ Order, User }) => {
           message: "Order not found.",
         });
       }
+      const previousStatus = order.status;
       order.status = req.validatedBody.status;
       await order.save();
+      if (previousStatus !== order.status) {
+        await audit({
+          actor: req.user.id ?? req.user._id,
+          action: "ORDER_STATUS_CHANGED",
+          entityType: "Order",
+          entityId: order._id,
+          description: `Order ${order.orderNumber} status changed.`,
+          metadata: {
+            orderId: order._id.toString(),
+            fromStatus: previousStatus,
+            toStatus: order.status,
+          },
+        });
+      }
       return res.status(200).json({ success: true, order });
     } catch (error) {
       return next(error);
@@ -209,9 +240,22 @@ export const createOrderController = ({ Order, User }) => {
       if (!order) {
         return res.status(404).json({ success: false, message: "Order not found." });
       }
+      const wasArchived = order.isArchived;
       order.isArchived = req.validatedBody.isArchived;
       order.archivedAt = req.validatedBody.isArchived ? new Date() : null;
       await order.save();
+      if (wasArchived !== order.isArchived) {
+        await audit({
+          actor: req.user.id ?? req.user._id,
+          action: order.isArchived ? "ORDER_ARCHIVED" : "ORDER_RESTORED",
+          entityType: "Order",
+          entityId: order._id,
+          description: `Order ${order.orderNumber} ${
+            order.isArchived ? "archived" : "restored"
+          }.`,
+          metadata: { orderId: order._id.toString() },
+        });
+      }
       return res.status(200).json({ success: true, order });
     } catch (error) {
       return next(error);

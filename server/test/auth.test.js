@@ -8,6 +8,7 @@ import { createAuthRouter } from "../src/routes/authRoutes.js";
 const testSecret = "authentication-test-secret-that-is-long-enough";
 const password = "correct-horse-battery-staple";
 const users = [];
+const auditEvents = [];
 let server;
 let baseUrl;
 
@@ -71,6 +72,7 @@ before(async () => {
     createAuthRouter({
       User: fakeUserModel,
       secretProvider: () => testSecret,
+      audit: async (event) => auditEvents.push(event),
     })
   );
   server = app.listen(0);
@@ -86,6 +88,7 @@ after(async () => {
 
 beforeEach(() => {
   users.length = 0;
+  auditEvents.length = 0;
 });
 
 test("public registration creates a Customer even if the request asks for Admin", async () => {
@@ -103,6 +106,7 @@ test("public registration creates a Customer even if the request asks for Admin"
   assert.equal("passwordHash" in result.body.user, false);
   assert.notEqual(users[0].passwordHash, password);
   assert.equal(await bcrypt.compare(password, users[0].passwordHash), true);
+  assert.equal(auditEvents[0].action, "USER_REGISTERED");
 });
 
 test("registration validates required fields and password strength", async () => {
@@ -146,6 +150,7 @@ test("login accepts valid credentials and does not expose the password hash", as
   assert.equal(result.status, 200);
   assert.equal(result.body.user.id, registered.body.user.id);
   assert.equal("passwordHash" in result.body.user, false);
+  assert.equal(auditEvents.at(-1).action, "USER_LOGIN");
 });
 
 test("login rejects unknown users and incorrect passwords consistently", async () => {
@@ -168,6 +173,7 @@ test("login rejects unknown users and incorrect passwords consistently", async (
   assert.equal(wrong.status, 401);
   assert.equal(missing.status, 401);
   assert.equal(wrong.body.message, missing.body.message);
+  assert.equal(auditEvents.length, 1);
 });
 
 test("identity endpoint requires a token and returns the signed-in user", async () => {
@@ -241,6 +247,8 @@ test("only Admin can provision Staff accounts", async () => {
   assert.equal(denied.status, 403);
   assert.equal(allowed.status, 201);
   assert.equal(allowed.body.user.role, "Staff");
+  assert.equal(auditEvents.at(-1).action, "USER_ROLE_ASSIGNED");
+  assert.equal(auditEvents.at(-1).actor, admin.id);
 });
 
 test("Staff account creation also requires a valid token", async () => {
@@ -251,4 +259,20 @@ test("Staff account creation also requires a valid token", async () => {
   });
 
   assert.equal(result.status, 401);
+});
+
+test("authenticated logout is recorded without claiming token revocation", async () => {
+  const registered = await post("/register", {
+    name: "Test Customer",
+    email: "logout@example.com",
+    password,
+  });
+  const result = await request("/logout", {
+    method: "POST",
+    headers: { authorization: `Bearer ${registered.body.token}` },
+  });
+
+  assert.equal(result.status, 200);
+  assert.match(result.body.message, /remains valid until it expires/);
+  assert.equal(auditEvents.at(-1).action, "USER_LOGOUT");
 });

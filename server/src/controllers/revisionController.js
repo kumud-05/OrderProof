@@ -44,6 +44,7 @@ const validationError = (res, result) =>
 export const createRevisionController = ({
   Order,
   Revision,
+  audit = async () => {},
   startSession = () => mongoose.startSession(),
 }) => {
   const list = async (req, res, next) => {
@@ -128,6 +129,18 @@ export const createRevisionController = ({
           { session }
         );
         createdRevision = revision;
+        await audit({
+          actor: actorId(req.user),
+          action: "REVISION_CREATED",
+          entityType: "Revision",
+          entityId: revision._id,
+          description: `Revision v${revision.versionNumber} proposed.`,
+          metadata: {
+            orderId: order._id.toString(),
+            revisionVersion: revision.versionNumber,
+          },
+          session,
+        });
       });
 
       return res.status(201).json({

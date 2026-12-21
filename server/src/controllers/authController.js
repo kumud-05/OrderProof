@@ -36,6 +36,7 @@ const duplicateEmail = (error) =>
 
 export const createAuthController = ({
   User,
+  audit = async () => {},
   secretProvider = getJwtSecret,
   expiresIn = process.env.JWT_EXPIRES_IN || "1h",
 }) => {
@@ -49,6 +50,17 @@ export const createAuthController = ({
     try {
       const passwordHash = await bcrypt.hash(password, 12);
       const user = await User.create({ name, email, passwordHash, role });
+      await audit({
+        actor: role === "Staff" ? req.user.id ?? req.user._id : user._id ?? user.id,
+        action: role === "Customer" ? "USER_REGISTERED" : "USER_ROLE_ASSIGNED",
+        entityType: "User",
+        entityId: user._id ?? user.id,
+        description:
+          role === "Customer"
+            ? "Customer account registered."
+            : "Staff role assigned to a new account.",
+        metadata: role === "Staff" ? { role } : {},
+      });
       const token = issueToken(user, secretProvider(), expiresIn);
 
       return res.status(201).json({
@@ -86,6 +98,13 @@ export const createAuthController = ({
         });
       }
 
+      await audit({
+        actor: user._id ?? user.id,
+        action: "USER_LOGIN",
+        entityType: "User",
+        entityId: user._id ?? user.id,
+        description: "User signed in.",
+      });
       return res.status(200).json({
         success: true,
         token: issueToken(user, secretProvider(), expiresIn),
@@ -99,11 +118,31 @@ export const createAuthController = ({
   const me = (req, res) =>
     res.status(200).json({ success: true, user: publicUser(req.user) });
 
+  const logout = async (req, res, next) => {
+    try {
+      const id = req.user.id ?? req.user._id;
+      await audit({
+        actor: id,
+        action: "USER_LOGOUT",
+        entityType: "User",
+        entityId: id,
+        description: "User signed out.",
+      });
+      return res.status(200).json({
+        success: true,
+        message: "Logout recorded. The current token remains valid until it expires.",
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   return {
     register: createAccount("Customer"),
     createStaff: createAccount("Staff"),
     login,
     me,
+    logout,
     authenticate: createAuthenticate({
       UserModel: User,
       secretProvider,

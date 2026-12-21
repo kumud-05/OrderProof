@@ -18,6 +18,7 @@ const users = [
 let orders;
 let revisions;
 let transactionTail;
+const auditEvents = [];
 
 const orderQuery = (order) => {
   const query = {
@@ -133,6 +134,7 @@ before(async () => {
     createRevisionRouter({
       Order: fakeOrderModel,
       Revision: fakeRevisionModel,
+      audit: async (event) => auditEvents.push(event),
       startSession,
       authenticate: (req, _res, next) => {
         const role = req.get("x-test-role");
@@ -164,6 +166,7 @@ beforeEach(() => {
   }];
   revisions = [];
   transactionTail = Promise.resolve();
+  auditEvents.length = 0;
 });
 
 const request = async (path, { method = "GET", role = "Staff", user = staffId, body } = {}) => {
@@ -203,6 +206,10 @@ test("revision proposals increment sequential versions and preserve immutable sn
   assert.deepEqual(first.body.revision.newSpecifications, { size: "medium", color: "red" });
   assert.deepEqual(revisions[0].newSpecifications, { size: "medium", color: "red" });
   assert.deepEqual(orders[0].specifications, { size: "small", color: "red" });
+  assert.deepEqual(
+    auditEvents.map((event) => event.action),
+    ["REVISION_CREATED", "REVISION_CREATED"]
+  );
 });
 
 test("concurrent proposals receive distinct sequential version numbers", async () => {
@@ -291,6 +298,7 @@ test("Users cannot access revisions by substituting another order or a foreign o
     createRevisionRouter({
       Order: fakeOrderModel,
       Revision: fakeRevisionModel,
+      audit: async () => {},
       startSession,
       authenticate: (req, _res, next) => {
         req.user = users.find((user) => user.role === "Customer");
@@ -316,4 +324,5 @@ test("invalid proposal data is rejected", async () => {
     body: { newSpecifications: ["not", "an", "object"], changeSummary: "x" },
   });
   assert.equal(response.status, 400);
+  assert.equal(auditEvents.length, 0);
 });

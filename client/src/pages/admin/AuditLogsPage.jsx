@@ -1,11 +1,15 @@
-import ModulePage from '../../components/common/ModulePage'
+import PageHeader from '../../components/common/PageHeader'
+import AuditHistory from '../../components/audit/AuditHistory'
 
 function AuditLogsPage() {
   return (
-    <ModulePage
-      title="Audit history"
-      description="Review important actions recorded across your workspace."
-    />
+    <>
+      <PageHeader
+        title="Audit history"
+        description="Review important actions recorded across your workspace."
+      />
+      <AuditHistory endpoint="/audit-logs" />
+    </>
   )
 }
 

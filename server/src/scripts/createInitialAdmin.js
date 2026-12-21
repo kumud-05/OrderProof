@@ -2,6 +2,7 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+import AuditLog from "../models/AuditLog.js";
 import { getJwtSecret } from "../utils/jwt.js";
 
 const createInitialAdmin = async () => {
@@ -26,11 +27,19 @@ const createInitialAdmin = async () => {
       throw new Error("An Admin already exists; initial Admin setup is one-time.");
     }
 
-    await User.create({
+    const admin = await User.create({
       name: INITIAL_ADMIN_NAME,
       email: INITIAL_ADMIN_EMAIL.trim().toLowerCase(),
       passwordHash: await bcrypt.hash(INITIAL_ADMIN_PASSWORD, 12),
       role: "Admin",
+    });
+    await AuditLog.create({
+      actor: admin._id,
+      action: "USER_ROLE_ASSIGNED",
+      entityType: "User",
+      entityId: admin._id,
+      description: "Admin role assigned during initial setup.",
+      metadata: { role: "Admin" },
     });
 
     console.log("Initial Admin account created.");

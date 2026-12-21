@@ -6,6 +6,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
 import RevisionHistory from '../../components/orders/RevisionHistory'
 import RevisionProposalForm from '../../components/orders/RevisionProposalForm'
+import AuditHistory from '../../components/audit/AuditHistory'
 
 function OrderDetail({ basePath, canManage = false, canArchive = false }) {
   const { orderId } = useParams()
@@ -139,6 +140,10 @@ function OrderDetail({ basePath, canManage = false, canArchive = false }) {
         />
       )}
       <RevisionHistory key={`${orderId}-${revisionRefresh}`} orderId={orderId} />
+      <section className="mt-4">
+        <h2 className="h4 mb-3">Order activity</h2>
+        <AuditHistory endpoint={`/orders/${orderId}/audit-logs`} />
+      </section>
     </>
   )
 }

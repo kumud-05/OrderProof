@@ -72,7 +72,7 @@ The first Admin is provisioned by running `node src/scripts/createInitialAdmin.j
 
 The backend requires `MONGO_URI` and a `JWT_SECRET` of at least 32 characters. `JWT_EXPIRES_IN` optionally controls token lifetime and defaults to `1h`. The frontend API base URL is controlled by `VITE_API_URL`. Example variable names are provided in the client and server `.env.example` files; do not commit real credentials.
 
-The frontend keeps its bearer token in session storage, verifies it with `/api/auth/me` when the app loads, and removes it on logout. Tokens are stateless and cannot be revoked by client logout; a copied token remains valid until its expiry.
+The frontend keeps its bearer token in session storage, verifies it with `/api/auth/me` when the app loads, and removes it on logout. `POST /api/auth/logout` records an authenticated sign-out action; tokens are stateless and cannot be revoked by logout, so a copied token remains valid until its expiry.
 
 ## 9. Order management
 
@@ -104,4 +104,15 @@ Each revision has a unique sequential `versionNumber` within its order, the spec
 - `PATCH /api/approvals/:revisionId/approve` approves a pending revision.
 - `PATCH /api/approvals/:revisionId/reject` rejects a pending revision and requires a reason.
 
-Approval state is `PENDING`, `APPROVED`, or `REJECTED`. A decision records `reviewedBy`, `reviewedAt`, and (for rejection) `rejectionReason`. A MongoDB transaction conditionally changes only pending revisions and, on approval, applies the proposed specifications to the order in the same commit. Rejection never changes the order. A proposal whose previous specification snapshot no longer matches the current order returns a conflict and stays pending; a new proposal must be submitted. Customers can decide only revisions attached to their own orders; Staff/Admin cannot decide for a Customer. No audit-history events are recorded yet.
+Approval state is `PENDING`, `APPROVED`, or `REJECTED`. A decision records `reviewedBy`, `reviewedAt`, and (for rejection) `rejectionReason`. A MongoDB transaction conditionally changes only pending revisions and, on approval, applies the proposed specifications to the order in the same commit. Rejection never changes the order. A proposal whose previous specification snapshot no longer matches the current order returns a conflict and stays pending; a new proposal must be submitted. Customers can decide only revisions attached to their own orders; Staff/Admin cannot decide for a Customer.
+
+## 12. Audit history
+
+The server writes controlled activity records for Customer registration, successful login/logout, Staff role assignment, order creation/updates/status/archive/restore, revision proposals, and customer approval/rejection. The initial Admin bootstrap is also recorded as a role assignment. The existing account API has no general role-edit endpoint; role assignment during Staff provisioning is the role-management event.
+
+Audit records contain an actor, action, entity type and ID, a short server-generated description, timestamp, and a small metadata allowlist (order ID, revision version, and status transition). Passwords, password hashes, bearer tokens, secrets, request bodies, and unnecessary personal data are not included. Failed authentication and failed business operations do not produce success events. Revision creation and customer decisions write the audit event in the same MongoDB transaction as their business operation. Other events are written after the business mutation succeeds; if that audit write fails, the business change may already have committed even though the request reports an error.
+
+- `GET /api/audit-logs` returns paginated audit history and supports `page`, `limit`, `actor`, `action`, `entityType`, `from`, and `to` filters.
+- `GET /api/orders/:orderId/audit-logs` returns paginated events attached to an accessible order and supports the same filters.
+
+Admin can view all events. Staff can view their own actor events and activity for orders they created. Customers can view their own actor events and activity for their own orders. Audit endpoints are authenticated and read-only; there are no audit edit or delete APIs. These records are server-controlled application records, not cryptographically tamper-proof or legally immutable.

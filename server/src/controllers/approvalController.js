@@ -16,6 +16,7 @@ const validationError = (res, result) =>
 export const createApprovalController = ({
   Order,
   Revision,
+  audit = async () => {},
   startSession = () => mongoose.startSession(),
   now = () => new Date(),
 }) => {
@@ -166,6 +167,21 @@ export const createApprovalController = ({
           order.markModified("specifications");
           await order.save({ session });
         }
+        await audit({
+          actor: req.user.id ?? req.user._id,
+          action:
+            decision === "APPROVED" ? "REVISION_APPROVED" : "REVISION_REJECTED",
+          entityType: "Revision",
+          entityId: revision._id,
+          description: `Revision v${revision.versionNumber} ${
+            decision === "APPROVED" ? "approved" : "rejected"
+          } by the customer.`,
+          metadata: {
+            orderId: order._id.toString(),
+            revisionVersion: revision.versionNumber,
+          },
+          session,
+        });
         result = decidedRevision;
       });
 
