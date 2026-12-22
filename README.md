@@ -151,11 +151,7 @@ The following screenshots demonstrate the main interfaces and functionality of O
 
 ![Order Details](docs/img/order-details.png)
 
-### 5.6 Specification Management
-
-![Specification Management](docs/screenshots/specification-management.png)
-
-### 5.7 Customer Approval Workflow
+### 5.6 Customer Approval Workflow
 
 ![Customer Approval Workflow](docs/img/approval-workflow.png)
 
