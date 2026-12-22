@@ -1,119 +1,138 @@
-# OrderProof – Project Architecture
+# OrderProof Project Architecture
 
-## 1. Project Overview
+## Overview
 
-OrderProof is a MERN stack-based order change tracking and approval management system designed for small businesses.
+OrderProof is a MERN-style client-server application for order management and specification-change approval. The React client calls an Express REST API. The API uses Mongoose to persist users, orders, revisions, and audit logs in MongoDB.
 
-It helps businesses maintain order specifications, quotations, revisions, customer approvals and activity history.
+## System diagram
 
-## 2. Technology Stack
+```mermaid
+flowchart LR
+    U[Browser user] --> F[React/Vite frontend]
+    F -->|Axios REST/JSON| A[Express API]
+    A -->|JWT authentication| M[Authorization middleware]
+    M --> C[Controllers]
+    C --> V[Zod validators]
+    C --> DB[(MongoDB via Mongoose)]
+    C --> AU[Audit service]
+    AU --> DB
+```
 
-- Frontend: React.js, Vite, Bootstrap
-- Backend: Node.js, Express.js
-- Database: MongoDB Atlas
-- ODM: Mongoose
-- Authentication: JWT and bcryptjs
-- API communication: Axios
-- Version Control: Git and GitHub
-- AI Development Tools: Code0 and GitHub Copilot
+## Frontend
 
-## 3. User Roles
+The frontend is under `client/`.
 
-1. Admin
-2. Staff
-3. Customer
+- `src/routes/AppRoutes.jsx` defines public, Admin, Staff, and Customer routes.
+- `src/layouts/` provides role layouts and the shared dashboard shell.
+- `src/pages/` contains dashboards, authentication, order, approval, users, and audit pages.
+- `src/components/` contains reusable order, revision, audit, navigation, and UI components.
+- `src/context/AuthContext.jsx` and `src/hooks/useAuth.js` manage authenticated state.
+- `src/services/api.js` configures Axios and adds bearer-token authorization.
+- `src/utils/auth.js` contains shared authentication/navigation helpers.
 
-## 4. Main Modules
+The frontend stores the bearer token in session storage and calls `/api/auth/me` to verify the session. Routes are guarded by role and redirect unauthorized users through protected route logic.
 
-1. User Authentication and Management
-2. Order Management
-3. Order Revision Management
-4. Customer Approval Management
-5. Audit History
+## Backend
 
-## 5. Database Collections
+The backend is under `server/src/`.
 
-- users
-- orders
-- revisions
-- auditlogs
+- `config/db.js` connects Mongoose to MongoDB.
+- `routes/` mounts authentication, order/revision, approval, and audit endpoints.
+- `middleware/` implements authentication, role authorization, request validation, and error handling.
+- `controllers/` implements API business operations.
+- `validators/` defines Zod request schemas.
+- `models/` defines Mongoose schemas and indexes.
+- `services/auditService.js` centralizes controlled audit-log writes.
+- `utils/jwt.js` handles JWT configuration.
+- `scripts/createInitialAdmin.js` provisions the first Admin interactively through environment variables.
 
-## 6. Main Workflow
+`app.js` applies Helmet, CORS, JSON parsing, and request logging. `server.js` validates JWT configuration, connects to MongoDB, and starts the HTTP server.
 
-1. User logs into the application.
-2. Staff creates a customer order.
-3. Order specifications are stored.
-4. Staff creates a revision when requirements change.
-5. Customer reviews the revision.
-6. Customer approves or rejects the revision.
-7. The system maintains all historical revisions.
-8. Important activities are stored in the audit history.
+## Database
 
-## 7. Core Engineering Features
+MongoDB collections used by the models are:
 
-- JWT-based authentication with role-based API authorization.
-- Role-based authorization.
-- Version-controlled order specifications.
-- Customer approval workflow.
-- Historical revision preservation.
-- Audit trail for important activities.
-- Input validation and secure API handling.
+- `users`
+- `orders`
+- `revisions`
+- `auditlogs`
 
-## 8. Authentication
+Core relationships:
 
-The API exposes these authentication endpoints:
+- `Order.customer` references `User`.
+- `Order.createdBy` references `User`.
+- `Revision.order` references `Order`.
+- `Revision.createdBy` references `User`.
+- `Revision.reviewedBy` references `User` where applicable.
+- `AuditLog.actor` references `User`; `entityId` identifies the referenced entity.
 
-- `POST /api/auth/register` creates a Customer account. Public registration never accepts or assigns a privileged role.
-- `POST /api/auth/login` verifies email and password and returns a short-lived bearer token.
-- `GET /api/auth/me` returns the current account and requires a valid bearer token.
-- `GET /api/auth/users` returns safe user profile fields to Admin users only.
-- `POST /api/auth/staff` creates a Staff account and is restricted to Admin users.
+See [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
 
-The first Admin is provisioned by running `node src/scripts/createInitialAdmin.js` from the `server` directory with the one-time `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_PASSWORD` values configured in the environment. The script refuses to create another Admin after one exists.
+## Modules
 
-The backend requires `MONGO_URI` and a `JWT_SECRET` of at least 32 characters. `JWT_EXPIRES_IN` optionally controls token lifetime and defaults to `1h`. The frontend API base URL is controlled by `VITE_API_URL`. Example variable names are provided in the client and server `.env.example` files; do not commit real credentials.
+### Authentication and users
 
-The frontend keeps its bearer token in session storage, verifies it with `/api/auth/me` when the app loads, and removes it on logout. `POST /api/auth/logout` records an authenticated sign-out action; tokens are stateless and cannot be revoked by logout, so a copied token remains valid until its expiry.
+Public registration creates a Customer only. Login issues a JWT. Admin can list users and provision Staff. The initial Admin is provisioned by the setup script.
 
-## 9. Order management
+### Orders
 
-- `POST /api/orders` creates an order for Admin and Staff.
-- `GET /api/orders` lists paginated orders with search, status and archive filters.
-- `GET /api/orders/customers` returns Customer accounts for Admin and Staff order forms.
-- `GET /api/orders/:orderId` returns an accessible order.
-- `PATCH /api/orders/:orderId` updates order business fields.
-- `PATCH /api/orders/:orderId/status` changes an order status.
-- `PATCH /api/orders/:orderId/archive` archives or restores an order and is Admin-only.
+Admin and Staff can create orders and manage order fields. Staff are normally restricted to orders they created. Customers can access only their assigned orders. Admin can oversee all orders and use archive/restore operations.
 
-Customer records are order-owned, Staff are restricted to orders they created, and Admin can oversee all orders. Customers cannot create or edit orders or change status. Customer, Staff and Admin selections are always checked on the server.
+### Specifications and revisions
 
-Every order has a unique `orderNumber`, references to `customer` and `createdBy`, timestamps, and `Draft`, `Open`, `In Progress`, `Completed` or `Cancelled` status. `isArchived` is false by default and `archivedAt` is set only during archive. Archived orders are excluded from normal lists and remain available only to Admin.
+Admin and Staff can propose specification changes. Revisions preserve previous and proposed snapshots, a change summary, sequential versions, and an immutable creation snapshot. A proposal does not directly alter the current order specifications.
 
-## 10. Order revisions
+### Customer approvals
 
-- `POST /api/orders/:orderId/revisions` proposes new specifications for Admin or Staff.
-- `GET /api/orders/:orderId/revisions` returns paginated revision history, newest first.
-- `GET /api/orders/:orderId/revisions/:revisionId` returns a revision snapshot.
-- `GET /api/orders/:orderId/revisions/:revisionId/compare` returns the previous and proposed specifications plus the changed fields.
+Customers list pending revisions belonging to their assigned orders. They can approve or reject eligible revisions. Approval applies proposed specifications to the order in the same transaction. Rejection records a reason and does not change order specifications.
 
-Each revision has a unique sequential `versionNumber` within its order, the specification snapshots, a change summary, its proposer, approval status, and timestamps. Creating a proposal increments an order-specific version counter and inserts the revision in one MongoDB transaction. The proposal does not change `Order.specifications`. Snapshot fields are immutable and no revision update/delete APIs exist. Access to revision history is constrained by the same order ownership rules as order details.
+### Audit history
 
-## 11. Customer revision approvals
+Authorized users can read audit records. Admin can view all records; Staff and Customer visibility is constrained by actor and order ownership rules. Audit routes are read-only.
 
-- `GET /api/approvals/pending` lists pending revisions for the authenticated Customer.
-- `GET /api/approvals/:revisionId` returns a revision only when it belongs to an order assigned to the authenticated Customer.
-- `PATCH /api/approvals/:revisionId/approve` approves a pending revision.
-- `PATCH /api/approvals/:revisionId/reject` rejects a pending revision and requires a reason.
+## Roles and access
 
-Approval state is `PENDING`, `APPROVED`, or `REJECTED`. A decision records `reviewedBy`, `reviewedAt`, and (for rejection) `rejectionReason`. A MongoDB transaction conditionally changes only pending revisions and, on approval, applies the proposed specifications to the order in the same commit. Rejection never changes the order. A proposal whose previous specification snapshot no longer matches the current order returns a conflict and stays pending; a new proposal must be submitted. Customers can decide only revisions attached to their own orders; Staff/Admin cannot decide for a Customer.
+| Capability | Admin | Staff | Customer |
+|---|---:|---:|---:|
+| Register publicly | - | - | Yes |
+| View all orders | Yes | Only created orders | Only assigned orders |
+| Create/update orders | Yes | Yes | No |
+| Change order status | Yes | Yes | No |
+| Archive/restore | Yes | No | No |
+| Delete/restore deleted orders | Admin delete/restore routes | Delete own eligible orders | No |
+| Propose revisions | Yes | Yes | No |
+| Decide revisions | No | No | Yes, for own assigned orders |
+| Provision/list users | Yes | No | No |
+| Audit history | All | Own and created-order activity | Own and assigned-order activity |
 
-## 12. Audit history
+## Main workflows
 
-The server writes controlled activity records for Customer registration, successful login/logout, Staff role assignment, order creation/updates/status/archive/restore, revision proposals, and customer approval/rejection. The initial Admin bootstrap is also recorded as a role assignment. The existing account API has no general role-edit endpoint; role assignment during Staff provisioning is the role-management event.
+```mermaid
+sequenceDiagram
+    participant S as Staff/Admin
+    participant API as Express API
+    participant DB as MongoDB
+    participant C as Customer
+    S->>API: Create/update order
+    API->>DB: Persist order
+    S->>API: Propose revision
+    API->>DB: Persist revision snapshot
+    C->>API: List/view pending revision
+    C->>API: Approve or reject
+    API->>DB: Transactionally decide and, if approved, update order
+```
 
-Audit records contain an actor, action, entity type and ID, a short server-generated description, timestamp, and a small metadata allowlist (order ID, revision version, and status transition). Passwords, password hashes, bearer tokens, secrets, request bodies, and unnecessary personal data are not included. Failed authentication and failed business operations do not produce success events. Revision creation and customer decisions write the audit event in the same MongoDB transaction as their business operation. Other events are written after the business mutation succeeds; if that audit write fails, the business change may already have committed even though the request reports an error.
+## Deployment/runtime considerations
 
-- `GET /api/audit-logs` returns paginated audit history and supports `page`, `limit`, `actor`, `action`, `entityType`, `from`, and `to` filters.
-- `GET /api/orders/:orderId/audit-logs` returns paginated events attached to an accessible order and supports the same filters.
+- Use a MongoDB deployment accessible to the backend.
+- Serve the frontend separately or configure hosting/reverse proxy routing appropriately.
+- Set `CLIENT_URL` to the deployed frontend origin for CORS.
+- Set `VITE_API_URL` to the deployed API `/api` base.
+- Configure `JWT_SECRET` and MongoDB credentials securely.
+- Run `npm run build` for the frontend production assets.
 
-Admin can view all events. Staff can view their own actor events and activity for orders they created. Customers can view their own actor events and activity for their own orders. Audit endpoints are authenticated and read-only; there are no audit edit or delete APIs. These records are server-controlled application records, not cryptographically tamper-proof or legally immutable.
+## Known operational notes
+
+- Logout records an audit event but JWTs are stateless and cannot be revoked by logout.
+- Audit writes are not all equally transactional with their source mutation; see [TESTING_REPORT.md](TESTING_REPORT.md) and source for caveats.
+- The API contains soft-delete and restore routes in addition to archive routes; frontend controls expose these according to role/route props.
