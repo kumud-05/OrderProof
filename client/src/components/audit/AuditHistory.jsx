@@ -11,11 +11,23 @@ const initialFilters = {
   to: '',
 }
 
-const actions = [
+const systemActions = [
   'USER_REGISTERED',
   'USER_LOGIN',
   'USER_LOGOUT',
   'USER_ROLE_ASSIGNED',
+  'ORDER_CREATED',
+  'ORDER_UPDATED',
+  'ORDER_STATUS_CHANGED',
+  'ORDER_ARCHIVED',
+  'ORDER_RESTORED',
+  'ORDER_DELETED',
+  'REVISION_CREATED',
+  'REVISION_APPROVED',
+  'REVISION_REJECTED',
+]
+
+const orderActions = [
   'ORDER_CREATED',
   'ORDER_UPDATED',
   'ORDER_STATUS_CHANGED',
@@ -33,7 +45,7 @@ const dateFilter = (date, isEnd) => {
   return parsed.toISOString()
 }
 
-function AuditHistory({ endpoint }) {
+function AuditHistory({ endpoint, orderActivity = false }) {
   const [filters, setFilters] = useState(initialFilters)
   const [draftFilters, setDraftFilters] = useState(initialFilters)
   const [page, setPage] = useState(1)
@@ -101,7 +113,7 @@ function AuditHistory({ endpoint }) {
           <label className="form-label" htmlFor="audit-action">Action</label>
           <select className="form-select" id="audit-action" onChange={updateDraft('action')} value={draftFilters.action}>
             <option value="">All actions</option>
-            {actions.map((action) => (
+            {(orderActivity ? orderActions : systemActions).map((action) => (
               <option key={action} value={action}>{action.replaceAll('_', ' ').toLowerCase()}</option>
             ))}
           </select>
@@ -110,7 +122,7 @@ function AuditHistory({ endpoint }) {
           <label className="form-label" htmlFor="audit-entity">Entity</label>
           <select className="form-select" id="audit-entity" onChange={updateDraft('entityType')} value={draftFilters.entityType}>
             <option value="">All entities</option>
-            {['User', 'Order', 'Revision'].map((entity) => (
+            {(orderActivity ? ['Order', 'Revision'] : ['User', 'Order', 'Revision']).map((entity) => (
               <option key={entity} value={entity}>{entity}</option>
             ))}
           </select>

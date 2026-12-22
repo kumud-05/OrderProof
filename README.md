@@ -10,15 +10,15 @@ The application follows role-based access control so that each user can access f
 
 ## Table of Contents
 
-1. [Project Overview](#project-overview)
-2. [Features and Functionality](#features-and-functionality)
-3. [Technologies Used](#technologies-used)
-4. [Application Architecture](#application-architecture)
-5. [Setup and Installation](#setup-and-installation)
-6. [Running the Application](#running-the-application)
-7. [Screenshots and Demonstration](#screenshots-and-demonstration)
-8. [AI Development Experience – Code0](#ai-development-experience--code0)
-9. [Specific Tasks Performed Using Code0](#specific-tasks-performed-using-code0)
+1. [Project Overview](#1-project-overview)
+2. [Features and Functionality](#2-features-and-functionality)
+3. [Technologies Used](#3-technologies-used)
+4. [Application Architecture](#4-application-architecture)
+5. [Screenshots and Demonstration](#5-screenshots-and-demonstration)
+6. [Setup and Installation](#6-setup-and-installation)
+7. [Running the Application](#7-running-the-application)
+8. [AI Development Experience – Code0](#8-ai-development-experience--code0)
+9. [Specific Tasks Performed Using Code0](#9-specific-tasks-performed-using-code0)
 
 ---
 
@@ -66,14 +66,12 @@ The system maintains order information and revision history to make changes easi
 ### Order Tracking and Audit
 - Track order information and status.
 - Maintain revision history.
-- Record important activities through audit logs.
+- Record important order activities through audit logs.
 - Support authorized order deletion and restoration, where implemented.
 
 ---
 
 ## 3. Technologies Used
-
-The project uses the following technologies. Verify the exact libraries and versions against the project configuration before submission.
 
 | Category | Technology |
 |---|---|
@@ -129,7 +127,41 @@ flowchart TD
 
 ---
 
-## 5. Setup and Installation
+## 5. Screenshots and Demonstration
+
+The following screenshots demonstrate the main interfaces and functionality of OrderProof.
+
+### 5.1 Login Page
+
+![OrderProof Login Page](docs/img/login.png)
+
+### 5.2 Admin Dashboard
+
+![Admin Dashboard](docs/img/admin-dashboard.png)
+
+### 5.3 Staff Dashboard
+
+![Staff Dashboard](docs/img/staff-dashboard.png)
+
+### 5.4 Customer Dashboard
+
+![Customer Dashboard](docs/img/customer-dashboard.png)
+
+### 5.5 Order Details
+
+![Order Details](docs/img/order-details.png)
+
+### 5.6 Specification Management
+
+![Specification Management](docs/screenshots/specification-management.png)
+
+### 5.7 Customer Approval Workflow
+
+![Customer Approval Workflow](docs/img/approval-workflow.png)
+
+---
+
+## 6. Setup and Installation
 
 ### Prerequisites
 
@@ -188,7 +220,7 @@ Configure any frontend environment variables required by the project.
 
 ---
 
-## 6. Running the Application
+## 7. Running the Application
 
 The frontend and backend should be started in separate terminals.
 
@@ -218,9 +250,9 @@ The backend URL and port depend on the project's configuration.
 
 Log in using an account created through the application's supported registration or administrator setup process.
 
+---
 
-
-## 7. AI Development Experience – Code0
+## 8. AI Development Experience – Code0
 
 Code0 was used as an AI-assisted development tool during the development of OrderProof.
 
@@ -234,7 +266,7 @@ The experience helped improve familiarity with AI-assisted software development,
 
 ---
 
-## 8. Specific Tasks Performed Using Code0
+## 9. Specific Tasks Performed Using Code0
 
 The following are examples of development activities involving Code0. Keep only the tasks that accurately reflect your actual work.
 
@@ -280,3 +312,4 @@ The following are examples of development activities involving Code0. Keep only 
 OrderProof provides a centralized approach to order management and specification approval. By combining role-based access, order tracking, specification revisions, and customer approval workflows, the application aims to make order-related communication and management more organized and transparent.
 
 The development process also provided practical experience with full-stack web development and AI-assisted development using Code0.
+

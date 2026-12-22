@@ -7,6 +7,7 @@ import LoadingSpinner from '../../components/ui/LoadingSpinner'
 import RevisionHistory from '../../components/orders/RevisionHistory'
 import RevisionProposalForm from '../../components/orders/RevisionProposalForm'
 import AuditHistory from '../../components/audit/AuditHistory'
+import SpecificationDisplay from '../../components/orders/SpecificationDisplay'
 
 function OrderDetail({ basePath, canManage = false, canArchive = false, canDelete = false }) {
   const { orderId } = useParams()
@@ -126,13 +127,11 @@ function OrderDetail({ basePath, canManage = false, canArchive = false, canDelet
           <dd className="col-md-9">{order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</dd>
           <dt className="col-md-3">Description</dt>
           <dd className="col-md-9">{order.description || '—'}</dd>
-          <dt className="col-md-3">Specifications</dt>
-          <dd className="col-md-9">
-            <pre className="mb-0 bg-light border rounded p-3 overflow-auto">
-              {JSON.stringify(order.specifications ?? {}, null, 2)}
-            </pre>
-          </dd>
         </dl>
+        <div className="border-top pt-4 mt-4">
+          <h2 className="h6 mb-3">Current specifications</h2>
+          <SpecificationDisplay specifications={order.specifications} />
+        </div>
         {canManage && (
           <div className="d-flex flex-wrap align-items-end gap-2 border-top pt-4 mt-4">
             <div>
@@ -162,7 +161,6 @@ function OrderDetail({ basePath, canManage = false, canArchive = false, canDelet
       {canManage && (
         <RevisionProposalForm
           currentSpecifications={order.specifications}
-          key={`${orderId}-${revisionRefresh}`}
           onCreated={() => setRevisionRefresh((current) => current + 1)}
           orderId={orderId}
         />
@@ -170,7 +168,7 @@ function OrderDetail({ basePath, canManage = false, canArchive = false, canDelet
       <RevisionHistory key={`${orderId}-${revisionRefresh}`} orderId={orderId} />
       <section className="mt-4">
         <h2 className="h4 mb-3">Order activity</h2>
-        <AuditHistory endpoint={`/orders/${orderId}/audit-logs`} />
+        <AuditHistory endpoint={`/orders/${orderId}/audit-logs`} orderActivity />
       </section>
     </>
   )

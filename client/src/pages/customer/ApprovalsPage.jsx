@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '../../services/api'
 import PageHeader from '../../components/common/PageHeader'
 import LoadingSpinner from '../../components/ui/LoadingSpinner'
+import { flattenSpecifications, formatValue } from '../../components/orders/SpecificationUtils'
 
 function ApprovalsPage() {
   const [revisions, setRevisions] = useState([])
@@ -185,11 +186,12 @@ function ApprovalDetails({
   rejecting,
   submitting,
 }) {
-  const previous = details.previousSpecifications ?? {}
-  const proposed = details.newSpecifications ?? {}
+  const previousRows = flattenSpecifications(details.previousSpecifications)
+  const proposedRows = flattenSpecifications(details.newSpecifications)
+  const previous = Object.fromEntries(previousRows.map(({ name, value }) => [name, value]))
+  const proposed = Object.fromEntries(proposedRows.map(({ name, value }) => [name, value]))
   const keys = new Set([...Object.keys(previous), ...Object.keys(proposed)])
   const changed = (key) => JSON.stringify(previous[key]) !== JSON.stringify(proposed[key])
-  const format = (value) => value === undefined ? '—' : JSON.stringify(value, null, 2)
 
   return (
     <section className="content-card">
@@ -217,8 +219,8 @@ function ApprovalDetails({
             {[...keys].map((key) => (
               <tr className={changed(key) ? 'table-warning' : ''} key={key}>
                 <th scope="row">{key}</th>
-                <td><pre className="approval-value">{format(previous[key])}</pre></td>
-                <td><pre className="approval-value">{format(proposed[key])}</pre></td>
+                <td>{previous[key] === undefined ? '—' : formatValue(previous[key])}</td>
+                <td>{proposed[key] === undefined ? '—' : formatValue(proposed[key])}</td>
               </tr>
             ))}
             {keys.size === 0 && (

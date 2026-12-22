@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../../services/api'
 import LoadingSpinner from '../ui/LoadingSpinner'
+import { flattenSpecifications, formatValue } from './SpecificationUtils'
 
 function RevisionHistory({ orderId }) {
   const [revisions, setRevisions] = useState([])
@@ -130,15 +131,12 @@ function RevisionHistory({ orderId }) {
 }
 
 function SpecificationComparison({ comparison }) {
-  const changedKeys = new Set(
-    comparison.changedFields.map(({ field }) => field),
-  )
-  const keys = new Set([
-    ...Object.keys(comparison.revision.previousSpecifications ?? {}),
-    ...Object.keys(comparison.revision.newSpecifications ?? {}),
-  ])
-  const displayValue = (value) =>
-    value === undefined ? '—' : JSON.stringify(value, null, 2)
+  const previousRows = flattenSpecifications(comparison.revision.previousSpecifications)
+  const proposedRows = flattenSpecifications(comparison.revision.newSpecifications)
+  const previousValues = Object.fromEntries(previousRows.map(({ name, value }) => [name, value]))
+  const proposedValues = Object.fromEntries(proposedRows.map(({ name, value }) => [name, value]))
+  const keys = new Set([...Object.keys(previousValues), ...Object.keys(proposedValues)])
+  const changedKeys = new Set((comparison.changedFields ?? []).map(({ field }) => field))
 
   return (
     <div className="table-responsive">
@@ -152,15 +150,17 @@ function SpecificationComparison({ comparison }) {
         </thead>
         <tbody>
           {[...keys].map((key) => {
-            const changed = changedKeys.has(key)
+            const previousValue = previousValues[key]
+            const proposedValue = proposedValues[key]
+            const changed = changedKeys.has(key) || JSON.stringify(previousValue) !== JSON.stringify(proposedValue)
             return (
               <tr className={changed ? 'table-warning' : ''} key={key}>
                 <th scope="row">
                   {key}
                   {changed && <span className="visually-hidden"> changed</span>}
                 </th>
-                <td><pre className="revision-value">{displayValue(comparison.revision.previousSpecifications?.[key])}</pre></td>
-                <td><pre className="revision-value">{displayValue(comparison.revision.newSpecifications?.[key])}</pre></td>
+                <td>{previousValue === undefined ? '—' : formatValue(previousValue)}</td>
+                <td>{proposedValue === undefined ? '—' : formatValue(proposedValue)}</td>
               </tr>
             )
           })}

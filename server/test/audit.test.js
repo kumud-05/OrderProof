@@ -146,6 +146,14 @@ beforeEach(() => {
       metadata: {},
       timestamp: new Date("2026-12-20T11:00:00.000Z"),
     },
+    {
+      actor: customerId,
+      action: "USER_LOGIN",
+      entityType: "User",
+      entityId: customerId,
+      metadata: {},
+      timestamp: new Date("2026-12-20T12:00:00.000Z"),
+    },
   ];
 });
 
@@ -175,7 +183,7 @@ test("Admin receives filterable paginated audit history", async () => {
 test("Customers see only events from their own activity and assigned orders", async () => {
   const result = await request("", { role: "Customer", user: customerId });
   assert.equal(result.status, 200);
-  assert.equal(result.body.logs.length, 2);
+  assert.equal(result.body.logs.length, 3);
   assert.ok(result.body.logs.every((log) =>
     log.actor.toString() !== otherCustomerId.toString() &&
     log.metadata.orderId !== otherOrderId.toString()
@@ -206,6 +214,12 @@ test("order activity is limited to users who can access that order", async () =>
   const result = await customerResponse.json();
   assert.equal(customerResponse.status, 200);
   assert.equal(result.logs.length, 2);
+  assert.ok(result.logs.every((log) => log.action !== "USER_LOGIN"));
+  assert.ok(result.logs.every((log) =>
+    ["ORDER_CREATED", "ORDER_UPDATED", "ORDER_STATUS_CHANGED", "ORDER_ARCHIVED",
+      "ORDER_RESTORED", "ORDER_DELETED", "REVISION_CREATED", "REVISION_APPROVED",
+      "REVISION_REJECTED"].includes(log.action)
+  ));
   assert.equal(foreignResponse.status, 404);
 });
 

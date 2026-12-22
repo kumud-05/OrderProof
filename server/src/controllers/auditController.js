@@ -29,6 +29,18 @@ const validationError = (res, result) =>
   });
 
 export const createAuditController = ({ AuditLog, Order }) => {
+  const orderActivityActions = [
+    "ORDER_CREATED",
+    "ORDER_UPDATED",
+    "ORDER_STATUS_CHANGED",
+    "ORDER_ARCHIVED",
+    "ORDER_RESTORED",
+    "ORDER_DELETED",
+    "REVISION_CREATED",
+    "REVISION_APPROVED",
+    "REVISION_REJECTED",
+  ];
+
   const visibleOrderIds = async (user) => {
     if (user.role === "Admin") return [];
     const scope = user.role === "Customer"
@@ -96,10 +108,19 @@ export const createAuditController = ({ AuditLog, Order }) => {
           { entityType: "Order", entityId: order._id },
           { "metadata.orderId": order._id.toString() },
         ],
+        action: { $in: orderActivityActions },
       };
       if (actor) query.actor = actor;
-      if (action) query.action = action;
-      if (entityType) query.entityType = entityType;
+      if (action) {
+        query.action = orderActivityActions.includes(action)
+          ? action
+          : { $in: [] };
+      }
+      if (entityType) {
+        query.entityType = ["Order", "Revision"].includes(entityType)
+          ? entityType
+          : { $in: [] };
+      }
       if (from || to) {
         query.timestamp = {};
         if (from) query.timestamp.$gte = new Date(from);
